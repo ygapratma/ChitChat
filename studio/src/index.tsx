@@ -4,6 +4,7 @@ import { VIDEO } from "./safe-zone";
 import { RigSheet } from "./RigSheet";
 import type { Look } from "./Puppet";
 import { Stage, type StageProps } from "./Stage";
+import { Cover, type CoverProps } from "./Cover";
 import { Episode, type EpisodeProps } from "./Episode";
 
 const empty: EpisodeProps = { draft: true, narrator: "", scenes: [], sprites: {}, highlight: [], sfx: {}, music: "" };
@@ -39,6 +40,8 @@ const Root = () => (
     defaultProps={{ duration: 1, note: "", narrator: "", looks: {}, shots: [], lines: [], sfx: [], music: "" } as StageProps}
     calculateMetadata={({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.duration * VIDEO.fps)) })}
   />
+  <Composition id="Cover" component={Cover} durationInFrames={1} fps={VIDEO.fps} width={VIDEO.width} height={VIDEO.height}
+    defaultProps={{ plate: "", zoom: 1, at: [540, 960], blur: 0, tint: "#fff", looks: {}, actors: [], series: "", badge: "", title: [], hook: "", note: "" } as CoverProps} />
   <Composition id="RigSheet" component={RigSheet} durationInFrames={3} fps={VIDEO.fps} width={1920} height={1360} defaultProps={{ looks: [] as Look[] }} />
   </>
 );

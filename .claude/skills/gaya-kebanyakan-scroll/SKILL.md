@@ -161,3 +161,8 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Tiap episode punya masalah sendiri yang selesai, dan satu pertanyaan besar yang tetap terbuka.
 - Penutup menggantung 8-14 detik: informasi baru, reaksi, lalu kartu "BERSAMBUNG" dan judul berikutnya. Gantungan harus dijawab di episode berikutnya.
 - Kejadian, benda, dan janji episode lalu tetap berlaku.
+
+## Sampul unggahan
+- Komposisi `Cover` (1080x1920), data per episode di `sampul.py` milik episode (privat).
+- Dua wajah besar dengan ekspresi berlawanan, judul dua kata berwarna kuning, satu kalimat pancingan, nama seri, dan nomor episode. Susunan ini tetap untuk semua episode supaya profil terlihat rapi.
+- Semua yang penting ada di y 300-1650 agar utuh saat dipotong 3:4. Uji pada lebar 200 px. Jangan membocorkan akhir cerita.
