@@ -89,9 +89,9 @@ const ShotView = ({ scene, shot, props, from, length, speaker }: { scene: Episod
           </>
         ) : null}
         {shot.size === "medium" && sprite ? <Figure sprite={sprite} height={bust ? 960 : 1380} centerX={510} top={bust ? 420 : 430} scaleY={alive} /> : null}
-        {close && sprite ? <Figure sprite={sprite} height={bust ? 1220 : 2300} centerX={510} top={bust ? 300 : 300} scaleY={alive} /> : null}
+        {close && sprite ? <Figure sprite={sprite} height={bust ? 1220 : 2300} centerX={510} top={bust ? 150 : 190} scaleY={alive} /> : null}
         {close && sprite && bust ? (
-          <div style={{ position: "absolute", left: -80, right: -80, top: 1470, bottom: -80, borderTop: "22px solid #7a4e32",
+          <div style={{ position: "absolute", left: -80, right: -80, top: 1320, bottom: -80, borderTop: "22px solid #7a4e32",
             background: place === "kamar" ? "#6f86a8" : "#a9774d" }} />
         ) : null}
       </AbsoluteFill>
