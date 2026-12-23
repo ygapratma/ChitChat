@@ -12,7 +12,13 @@ export function phrases(text: string): string[] {
     if (/[.?!:]["”]?$/.test(word) || (/,$/.test(word) && current.length > 1) || current.length === 4) flush();
   }
   flush();
-  return out;
+  // kata tunggal di ujung kalimat ("Bu.") ikut frasa sebelumnya
+  return out.reduce<string[]>((all, part) => {
+    const last = all.at(-1);
+    if (last && !part.includes(" ") && /[^.?!:"]$/.test(last) && `${last} ${part}`.length <= 26) all[all.length - 1] = `${last} ${part}`;
+    else all.push(part);
+    return all;
+  }, []);
 }
 
 /**

@@ -78,7 +78,7 @@ def speak(name, text):
         score = match + 0.5 * min(accent, 0.95) - 0.04 * max(0, off - 2) - 0.3 * max(0, seconds - limit)
         if best is None or score > best[0]:
             best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "detik": round(seconds, 2)})
-        if take and best[2]["cocok"] >= 0.93 and best[2]["indonesia"] >= 0.95 and best[2]["selisih_nada"] <= 3:
+        if best[2]["cocok"] >= 0.93 and best[2]["indonesia"] >= 0.95 and best[2]["selisih_nada"] <= 3:
             break
     return best[1], best[2]
 

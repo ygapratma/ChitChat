@@ -7,7 +7,7 @@ import { Back, Front, type Place } from "./sets";
 import { schedule, type Line } from "./timeline";
 
 export type Sprite = { file: string; width: number; height: number };
-export type Shot = { size: "lebar" | "medium" | "dekat" | "insert"; pose?: string; move: CameraMove; insert?: Insert; whip?: boolean; on?: [number, number]; who?: string; label?: string };
+export type Shot = { size: "lebar" | "medium" | "dekat" | "insert"; pose?: string; move: CameraMove; insert?: Insert; whip?: boolean; on?: [number, number]; who?: string; label?: string; sfx?: string };
 export type EpisodeScene = {
   id: string; start: number; end: number; location: string;
   visible: { name: string; expression: string }[];
@@ -50,7 +50,7 @@ const Silhouette = ({ name, centerX, scale, lift, top }: { name: string; centerX
       <circle cx="150" cy="150" r="125" fill="#6f7487" />
       <polygon points="75,290 225,290 262,590 38,590" fill="#6f7487" />
     </svg>
-    <div style={{ position: "absolute", left: 30, right: 30, top: 440, font: `700 30px ${FONT}`, color: "#fff", background: "#3d4154", borderRadius: 12, padding: "8px 0" }}>{name}</div>
+    {top !== undefined ? null : <div style={{ position: "absolute", left: 30, right: 30, top: 440, font: `700 30px ${FONT}`, color: "#fff", background: "#3d4154", borderRadius: 12, padding: "8px 0" }}>{name}</div>}
   </div>
 );
 
@@ -150,7 +150,7 @@ const Scene = ({ scene, index, props }: { scene: EpisodeScene; index: number; pr
       {/* warna karakter terkunci: di atas seluruh frame hanya vinyet tipis */}
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 85% 70% at 50% 45%, transparent 55%, rgba(10,8,25,.45))" }} />
       {shot.label ? (
-        <div style={{ position: "absolute", left: 120, width: 780, top: 290, textAlign: "center", transform: `scale(${spring({ frame: frame - from, fps, config: { damping: 13 } })}) rotate(-2deg)` }}>
+        <div style={{ position: "absolute", left: 120, width: 780, top: 322, textAlign: "center", transform: `scale(${spring({ frame: frame - from, fps, config: { damping: 13 } })}) rotate(-2deg)` }}>
           <span style={{ font: `900 68px ${FONT}`, color: "#fff8e6", background: "#c8321f", padding: "10px 30px", borderRadius: 10 }}>{shot.label}</span>
         </div>
       ) : null}
@@ -174,6 +174,9 @@ const Scene = ({ scene, index, props }: { scene: EpisodeScene; index: number; pr
         </div>
       ) : null}
       {index === 0 && props.hook ? <Audio src={staticFile(props.hook)} /> : null}
+      {scene.shots.map((s, i) => s.sfx && props.sfx[s.sfx] && cuts[i] !== undefined ? (
+        <Sequence key={`shot-${i}`} from={Math.round(cuts[i] * fps)}><Audio src={staticFile(props.sfx[s.sfx])} volume={0.9} /></Sequence>
+      ) : null)}
       {scene.sfx.map((name, i) => props.sfx[name] ? (
         <Sequence key={name} from={Math.round((i * duration * fps) / scene.sfx.length)}><Audio src={staticFile(props.sfx[name])} volume={0.45} /></Sequence>
       ) : null)}

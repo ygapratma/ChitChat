@@ -126,6 +126,8 @@ export const ShotList = z.strictObject({
       /** karakter yang diisi close-up, bila bukan tokoh utama */
       who: text.optional(),
       label: text.optional(),
+      /** SFX tepat saat shot mulai */
+      sfx: text.optional(),
       move: Move,
       whip: z.boolean().optional(),
       insert: z.strictObject({ type: z.enum(["chat", "jadwal", "kartu", "kata", "buku", "panggilan", "mi", "obat", "pulpen"]), title: z.string(), lines: z.array(text).min(1) }).optional(),

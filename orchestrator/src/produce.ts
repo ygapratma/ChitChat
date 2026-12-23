@@ -52,7 +52,7 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
     add(file, `${sprites.sheet} ${JSON.stringify(box)}`, own);
   }
   const sfx: Record<string, string> = {};
-  for (const name of new Set(script.scenes.flatMap((s) => s.sfx))) {
+  for (const name of new Set(script.scenes.flatMap((s) => [...s.sfx, ...shotList.scenes[s.id].shots.flatMap((shot) => shot.sfx ?? [])]))) {
     const file = `sfx-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.wav`;
     effect(join(out, file), name);
     sfx[name] = file;
