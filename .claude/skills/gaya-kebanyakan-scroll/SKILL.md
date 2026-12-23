@@ -10,6 +10,19 @@ Yang diambil cara mengeditnya saja: jangan meniru tema, karakter, set, naskah, a
 
 Urutan menang bila bertabrakan: instruksi pemilik > lock dan sheet karakter (`orchestrator/characters/`, privat) > safe zone (`studio/src/safe-zone.json`) > dokumen ini.
 
+## Karakter: konsep blueprint, tidak bisa ditawar
+Gaya referensi tidak pernah mengubah rupa karakter. Sebelum membuat adegan, baca `orchestrator/characters/` (cast, sheet, lock).
+Bila berkas itu tidak ada (sesi baru), minta ZIP seri dari pemilik; jangan menebak rupa karakter.
+- Sheet adalah hukum: dipakai sebagai referensi gambar, bukan hanya deskripsi teks.
+- Gaya low-poly 3D diorama, flat shading, warna pastel. Bukan gaya render video referensi.
+- Ciri tanda tangan tidak pernah hilang; proporsi, tinggi relatif, dan warna terkunci.
+- Kostum hanya varian resmi. Suara terkunci per karakter.
+- Karakter baru hanya dengan persetujuan pemilik dan sheet resmi. Figuran memakai siluet generik yang sama.
+- Pemeran pendukung tanpa sheet yang disetujui tetap siluet, dan render penuh ditahan.
+- Maksimal 3 karakter per adegan.
+- Pose, ekspresi, atau model 3D baru diturunkan dari sheet, lalu disetujui pemilik sebelum dipakai.
+- Frame yang melanggar ciri di atas dibuat ulang, bukan diloloskan.
+
 ## Alur episode
 1. `orch new` -> `topic.json` -> pemilik menyetujui topik.
 2. `dossier.json` -> `orch research`.
