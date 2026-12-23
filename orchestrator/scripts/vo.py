@@ -83,7 +83,7 @@ def speak(name, text, direction=""):
         print("  coba", take, bool(guided), json.dumps({"cocok": round(match, 2), "id": round(accent, 2), "nada": round(off, 1), "detik": round(seconds, 2), "batas": round(limit, 2)}), flush=True)
         if best is None or score > best[0]:
             best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "detik": round(seconds, 2)})
-        if best[2]["cocok"] >= 0.93 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 3 and best[2]["detik"] <= limit * 1.1 and best[2]["detik"] >= floor * 0.97:
+        if best[2]["cocok"] >= cfg.get("match", 0.93) and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 3 and best[2]["detik"] <= limit * 1.1 and best[2]["detik"] >= floor * 0.97:
             break
     return best[1], best[2]
 
