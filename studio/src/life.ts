@@ -9,7 +9,7 @@ export type Pose = {
   hip: number; lean: number; chest: number; turn: number; tilt: number; nod: number; shrug: number;
   left: Point; right: Point; wristL: number; wristR: number;
 };
-export type Key = Partial<Pose> & { t: number; mood?: string; look?: Point; walk?: number; handL?: string; handR?: string };
+export type Key = Partial<Pose> & { t: number; mood?: string; look?: Point; walk?: number; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; handL?: string; handR?: string };
 
 /** jari 1-4 (0 lurus..1 mengepal), renggang, sudut jempol */
 export const HANDS: Record<string, number[]> = {
@@ -117,6 +117,15 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
     return big;
   }).map((k) => k.t);
 
+  /** 0 tepat saat kena, 1 saat tangan ditarik */
+  const pull = (t: number) => {
+    for (const k of sorted) {
+      const beat = k.knock ? (t - k.t) / 0.2 : -1;
+      if (k.knock && beat >= 0 && beat < k.knock - 1) return Math.sin((beat % 1) * Math.PI);
+    }
+    return 0;
+  };
+
   const out: State[] = [];
   const dt = 1 / fps / SUB;
   let headBefore = s.turn.y * 20 + s.tilt.y * 5;
@@ -160,7 +169,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
         tilt: s.tilt.y + wave(t, 0.9, 7) * 0.9 + stress.y * 1.6 * Math.sin(t * 2.3 + seed), nod: s.nod.y + stress.y * 0.42 + stress.v * 0.012,
         shrug: s.shrug.y + stress.y * 0.12,
         left: [s.lx.y + wave(t, 1.1, 2) * 6, s.ly.y + wave(t, 1.3, 5) * 6 - stress.y * 13],
-        right: [s.rx.y + wave(t, 1.2, 6) * 6, s.ry.y + wave(t, 1.05, 8) * 6 - stress.y * 20],
+        right: [s.rx.y - pull(t) * 95 + wave(t, 1.2, 6) * 6, s.ry.y + wave(t, 1.05, 8) * 6 - stress.y * 20],
         wristL: s.wl.y - s.ly.v * 0.02 + wave(t, 1.4, 11) * 3, wristR: s.wr.y + s.ry.v * 0.02 + wave(t, 1.25, 12) * 3 - stress.y * 7,
       },
       face: {

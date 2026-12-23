@@ -13,6 +13,8 @@ export type StageLine = { speaker: string; vo: string; start: number; env: numbe
 export type StageProps = {
   duration: number; note: string; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
+  /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
+  titles?: { text: string; from: number; to: number }[];
 };
 
 const FONT = "'DejaVu Sans', 'Liberation Sans', sans-serif";
@@ -102,11 +104,19 @@ export const Stage = (props: StageProps) => {
       <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: "right", color: "#fff" }}>
         <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>{props.note}</span>
       </div>
+      {props.titles?.filter((x) => t >= x.from && t < x.to).map((x) => (
+        <div key={x.text} style={{ position: "absolute", left: 120, top: 318, width: 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
+          <span style={{ display: "inline-block", background: "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 39px/1.2 ${FONT}` }}>{x.text}</span>
+        </div>
+      ))}
       {props.lines.map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
       {props.sfx.map((s, i) => <Sequence key={i} from={Math.round(s.at * fps)}><Audio src={staticFile(s.file)} volume={s.volume} /></Sequence>)}
       {props.music ? <Audio src={staticFile(props.music)} volume={(f) => {
         const near = Math.min(...props.lines.map((l) => Math.max(l.start - f / fps, f / fps - l.start - l.env.length / fps, 0)), 9);
-        return interpolate(near, [0.1, 0.7], [0.09, 0.26], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+        const [from, to, loud] = props.swell ?? [9e9, 9e9 + 1, 0];
+        const lift = interpolate(f / fps, [from - 0.08, from, to, to + 0.8], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+        const base = interpolate(near, [0.1, 0.7], [0.09, 0.26], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+        return base + (loud - base) * lift;
       }} /> : null}
     </AbsoluteFill>
   );

@@ -232,7 +232,7 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look:
         {look.bag ? <g transform={`translate(${chest * 10} 0)`}>
           <Svg html={look.bag.strap} /><g transform={`rotate(${state.bag} ${look.bag.pivot[0]} ${look.bag.pivot[1]})`}><Svg html={look.bag.body} /></g></g> : null}
         <Arm look={look} side="left" target={pose.left} shape={held("left") ? HANDS.pegang : state.handL} wrist={pose.wristL} shoulder={shoulder(look.arm.left)} prop={held("left")} />
-        <Arm look={look} side="right" target={pose.right} shape={state.handR} wrist={pose.wristR} shoulder={shoulder(look.arm.right)} prop={held("right")} />
+        <Arm look={look} side="right" target={pose.right} shape={held("right") ? HANDS.pegang : state.handR} wrist={pose.wristR} shoulder={shoulder(look.arm.right)} prop={held("right")} />
       </g>
     </svg>
   );

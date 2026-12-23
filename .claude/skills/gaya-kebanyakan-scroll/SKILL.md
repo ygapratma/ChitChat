@@ -134,3 +134,11 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Periksa frame berurutan (6-10 per detik) di momen paling cepat, bukan hanya satu gambar per shot.
 - Sebelum episode penuh: uji satu adegan sekitar 10 detik dan minta persetujuan pemilik.
 - Untuk film baru, buka juga skill `cinetic-studio` (ritme dan waktu); aturan karakter seri tetap menang.
+
+## Hook dan klimaks (permintaan pemilik, wajib tiap episode)
+- Detik 0 sudah ada aksi dan bunyi; tidak ada pembukaan kosong atau perkenalan. Kalimat pertama mulai sebelum detik 1, hook selesai paling lambat detik 3.
+- Hook memancing satu pertanyaan ("ada apa?") dan punya teks layar pendek yang membuat penonton merasa itu dirinya, satu baris saja.
+- Hook harus terbayar di cerita: kata atau kejadiannya muncul lagi dengan arti lebih dalam. Jangan memancing dengan hal yang tidak ada di episode.
+- Musik mengikuti cerita (`orchestrator/scripts/musik.py`): tegang di hook, jenaka, hening sebelum pertanyaan yang menohok, membangun, hampir hening saat kalimat kunci, klimaks, reda, jenaka lagi.
+- Klimaks datang setelah kalimat kunci selesai, tanpa dialog, 5-6 detik, 3-5 dB di atas dialog. Potongan gambar jatuh di ketukannya dan mengulang benda yang tadi tampak biasa.
+- Hanya satu klimaks per episode, lalu lepas dengan lelucon kecil.
