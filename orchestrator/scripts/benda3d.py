@@ -498,7 +498,7 @@ def insert_kontrol():
             bpy.ops.mesh.primitive_uv_sphere_add(radius=0.007, location=(0.085 + x * c - y * sn, -0.085 + x * sn + y * c, 0.0055))
             bpy.context.object.scale = (1, 1, 0.55)
             done(bpy.context.object, m, True)
-    camera((0.02, -0.46, 0.50), (0.022, -0.005, 0.0), 50, 4, (-0.03, -0.02, 0.01))
+    camera((0.0, -0.49, 0.53), (0.002, -0.005, 0.0), 50, 4, (-0.03, -0.02, 0.01))
 
 
 def insert_mentah():
