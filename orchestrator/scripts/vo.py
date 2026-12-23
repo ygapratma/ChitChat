@@ -84,7 +84,7 @@ def speak(name, text, direction=""):
         middle, span, broken = pitch(x)
         off = abs(12 * np.log2(max(middle, 1) / tone))
         # rentang nada kecil = datar dan kaku; di atas 9 semitone tidak menambah nilai
-        score = match + 0.4 * min(accent, 0.8) + 0.045 * min(span, 9) - 0.05 * max(0, off - 4) - 0.1 * max(0, broken - 1) - 0.3 * max(0, seconds - limit) - 0.6 * max(0, len(plain(text)) * 0.05 - seconds)
+        score = match + 0.4 * min(accent, 0.8) + 0.045 * min(span, 9) - 0.05 * max(0, off - 4) - 0.1 * max(0, broken - 1) - 0.3 * max(0, seconds - limit) - 0.8 * max(0, len(plain(text)) * 0.065 - seconds)
         if best is None or score > best[0]:
             best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "rentang": round(span, 1), "lompat": round(broken, 1), "percobaan": take, "detik": round(seconds, 2)})
         if best[2]["cocok"] >= 0.95 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 4 and best[2]["lompat"] <= 1.5 and 6.5 <= best[2]["rentang"] <= 14:
