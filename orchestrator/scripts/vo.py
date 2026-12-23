@@ -66,6 +66,7 @@ def reference(name):
 def speak(name, text, direction=""):
     wav, ref_text, tone = reference(name)
     limit = len(plain(text)) * cfg.get("pace", 0.085) + cfg.get("slack", 0.9)
+    limit += cfg.get("pause", 0) * len(re.findall(r"[.,?!]+\s", text))  # napas antarkalimat
     floor = len(plain(text)) * cfg.get("min_pace", 0)  # lebih cepat dari ini = terburu-buru
     best = None
     for take in range(cfg["takes"]):

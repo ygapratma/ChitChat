@@ -8,16 +8,19 @@ export type Actor = { name: string; x: number; top: number; height: number; keys
   /** tokoh menua: rupa berganti mulai `from`, dan kepala makin menunduk (`droop`) */ ages?: { from: number; look: string; droop?: number }[] };
 /** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
 export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number };
+/** Layar HP penuh. Pesan muncul pada `at`; `ticks` 1 = terkirim saja, 2 = diterima; `typing` = sedang diketik sampai `at`. */
+export type Chat = { name: string; day: string; items: { text: string; me: boolean; at: number; time: string; ticks?: 1 | 2; typing?: number; day?: string }[]; focus?: { at: number; seconds: number; zoom: number; origin: [number, number] } };
 export type StageShot = {
   /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
+  /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
 export type StageProps = {
-  duration: number; note: string; /** label di kiri, bila tokoh berdiri di tengah */ noteLeft?: boolean; titleTop?: number; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
+  duration: number; note: string; /** label di kiri, bila tokoh berdiri di tengah */ noteLeft?: boolean; titleTop?: number; /** meredup ke hitam mulai detik ini */ fadeFrom?: number; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
   titles?: { text: string; from: number; to: number; /** kiri, atas, lebar, ukuran huruf */ box?: [number, number, number, number]; color?: string }[];
@@ -94,6 +97,67 @@ const Steam = ({ x, y }: { x: number; y: number }) => {
   })}</>;
 };
 
+const Rain = ({ amount }: { amount: number }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  return (
+    <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}>
+      {Array.from({ length: Math.round(130 * amount) }, (_, i) => {
+        const r = (k: number) => Math.abs(Math.sin((i + 1) * k) * 43758.5453) % 1;
+        const depth = 0.45 + r(12.9) * 0.55;
+        const y = ((r(78.2) * 2200 + t * 2300 * depth) % 2200) - 180;
+        const x = r(37.7) * 1240 - 40 - y * 0.06;
+        return <line key={i} x1={x} y1={y} x2={x - 6 * depth} y2={y + 105 * depth} stroke="#cfe2f5" strokeWidth={2.6 * depth} strokeLinecap="round" opacity={0.36 * depth} />;
+      })}
+    </svg>
+  );
+};
+
+const Ticks = ({ count }: { count: 1 | 2 }) => (
+  <svg width={46} height={26} viewBox="0 0 46 26" style={{ marginLeft: 8, verticalAlign: "-3px" }} fill="none" stroke="#7d8b91" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 14 L13 21 L28 5" />{count === 2 ? <path d="M20 19 L22 21 L38 5" /> : null}
+  </svg>
+);
+
+const ChatScreen = ({ chat }: { chat: Chat }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const shown = chat.items.filter((m) => t >= m.at);
+  const typing = chat.items.find((m) => m.typing !== undefined && t >= m.typing && t < m.at);
+  const typed = typing ? typing.text.slice(0, Math.floor(typing.text.length * Math.min(1, (t - typing.typing!) / Math.max(0.1, typing.at - typing.typing! - 0.35)))) : "";
+  const f = chat.focus;
+  const near = f ? 1 + (f.zoom - 1) * easeInOut((t - f.at) / f.seconds) : 1;
+  return (
+    <AbsoluteFill style={{ transform: `scale(${near})`, transformOrigin: f ? `${f.origin[0]}px ${f.origin[1]}px` : undefined }}>
+      <div style={{ position: "absolute", left: 120, top: 330, width: 780, height: 745, borderRadius: 62, background: "#0b0e13", boxShadow: "0 40px 90px rgba(0,0,0,.6)" }}>
+        <div style={{ position: "absolute", inset: 16, borderRadius: 48, overflow: "hidden", background: "#ece4da", display: "flex", flexDirection: "column", font: `500 38px/1.3 ${FONT}`, color: "#1c2126" }}>
+          <div style={{ background: "#285f55", color: "#fff", padding: "24px 30px", display: "flex", alignItems: "center", gap: 22 }}>
+            <div style={{ width: 74, height: 74, borderRadius: "50%", background: "#d9b27c", color: "#4a2f1c", font: `800 38px/74px ${FONT}`, textAlign: "center" }}>{chat.name[0]}</div>
+            <div style={{ font: `800 40px/1.2 ${FONT}` }}>{chat.name}</div>
+          </div>
+          <div style={{ flex: 1, padding: "20px 24px", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 16, overflow: "hidden" }}>
+            {shown.map((m, i) => {
+              const p = Math.min(1, (t - m.at) / 0.22);
+              return (
+                <div key={i} style={{ display: "contents" }}>
+                  {m.day ? <div style={{ alignSelf: "center", background: "#d8e4ea", borderRadius: 14, padding: "4px 20px", font: `600 26px/1.4 ${FONT}`, color: "#4e5d66" }}>{m.day}</div> : null}
+                  <div style={{ alignSelf: m.me ? "flex-end" : "flex-start", background: m.me ? "#d3f0c4" : "#fff", borderRadius: 24, padding: "14px 22px 8px", maxWidth: 560, boxShadow: "0 3px 5px rgba(0,0,0,.13)", opacity: p, transform: `translateY(${(1 - p) * 26}px)` }}>
+                    {m.text}
+                    <div style={{ textAlign: "right", font: `500 24px/1.4 ${FONT}`, color: "#7d8b91" }}>{m.time}{m.ticks ? <Ticks count={m.ticks} /> : null}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ margin: "0 20px 22px", background: "#fff", borderRadius: 40, padding: "16px 30px", minHeight: 50, color: typing ? "#1c2126" : "#9aa4a9" }}>
+            {typing ? <>{typed}<span style={{ opacity: t % 0.8 < 0.45 ? 1 : 0 }}>|</span></> : "Tulis pesan"}
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -128,9 +192,11 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
           );
         })}
         {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} />)}
+        {shot.rain ? <Rain amount={shot.rain} /> : null}
         {shot.steam?.map(([x, y], i) => <Steam key={i} x={x} y={y} />)}
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 75% at 50% 42%, transparent 55%, rgba(12,8,10,.5))" }} />
+      {shot.chat ? <ChatScreen chat={shot.chat} /> : null}
     </AbsoluteFill>
   );
 };
@@ -168,6 +234,7 @@ export const Stage = (props: StageProps) => {
           </div>
         </AbsoluteFill>
       ) : null}
+      {props.fadeFrom !== undefined ? <AbsoluteFill style={{ background: "#000", opacity: interpolate(t, [props.fadeFrom, props.duration - 0.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }} /> : null}
       {props.lines.map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
       {props.sfx.map((s, i) => <Sequence key={i} from={Math.round(s.at * fps)}><Audio src={staticFile(s.file)} volume={s.volume} /></Sequence>)}
       {props.music ? <Audio src={staticFile(props.music)} volume={(f) => {
