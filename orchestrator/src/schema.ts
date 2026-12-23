@@ -17,8 +17,8 @@ export const Topic = z.strictObject({
     ambiguity: z.number().min(0).max(10),
     sensitivity: z.number().min(0).max(10),
   }),
-  links: z.array(z.url()).min(1),
-});
+  links: z.array(z.url()),
+}).refine((t) => t.pillar === "hidup" || t.links.length > 0, "links wajib untuk pilar tren dan berita");
 
 export const Source = z.strictObject({ publisher: text, url: z.url(), date: day, quote: text });
 
@@ -35,8 +35,7 @@ export const Dossier = z.strictObject({
         certainty: z.enum(["terverifikasi", "dilaporkan"]),
         sources: z.array(Source).min(1),
       }),
-    )
-    .min(1),
+    ),
   unclear: z.array(z.strictObject({ id: text, text })),
   quoted_parties: z.array(text),
   legal_ethics_risks: z.array(text),
@@ -47,6 +46,8 @@ export const Line = z.strictObject({
   kind: z.enum(["cerita", "lelucon", "klaim", "fakta", "belum_jelas"]),
   text,
   refs: z.array(text).default([]),
+  /** jeda hening sebelum baris, detik */
+  pause: z.number().min(0).max(2).default(0),
 });
 
 export const Scene = z.strictObject({
@@ -120,9 +121,14 @@ export const ShotList = z.strictObject({
     shots: z.array(z.strictObject({
       size: z.enum(["lebar", "medium", "dekat", "insert"]),
       pose: text.optional(),
+      /** [baris, frasa] saat shot ini mulai; frasa -1 = setelah baris selesai */
+      on: z.tuple([z.int().min(0), z.int().min(-1)]).optional(),
+      /** karakter yang diisi close-up, bila bukan tokoh utama */
+      who: text.optional(),
+      label: text.optional(),
       move: Move,
       whip: z.boolean().optional(),
-      insert: z.strictObject({ type: z.enum(["chat", "jadwal", "kartu", "kata"]), title: z.string(), lines: z.array(text).min(1) }).optional(),
+      insert: z.strictObject({ type: z.enum(["chat", "jadwal", "kartu", "kata", "buku", "panggilan", "mi", "obat", "pulpen"]), title: z.string(), lines: z.array(text).min(1) }).optional(),
     })).min(1),
   })),
 });

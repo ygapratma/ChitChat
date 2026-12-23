@@ -7,7 +7,7 @@ import { Back, Front, type Place } from "./sets";
 import { schedule, type Line } from "./timeline";
 
 export type Sprite = { file: string; width: number; height: number };
-export type Shot = { size: "lebar" | "medium" | "dekat" | "insert"; pose?: string; move: CameraMove; insert?: Insert; whip?: boolean };
+export type Shot = { size: "lebar" | "medium" | "dekat" | "insert"; pose?: string; move: CameraMove; insert?: Insert; whip?: boolean; on?: [number, number]; who?: string; label?: string };
 export type EpisodeScene = {
   id: string; start: number; end: number; location: string;
   visible: { name: string; expression: string }[];
@@ -43,8 +43,8 @@ const Figure = ({ sprite, height, centerX, top, scaleY }: { sprite: Sprite; heig
 };
 
 // Pemeran tanpa sheet resmi tetap siluet netral.
-const Silhouette = ({ name, centerX, scale, lift }: { name: string; centerX: number; scale: number; lift: number }) => (
-  <div style={{ position: "absolute", left: centerX - 150, top: 1420 - 620 * scale - lift, width: 300, transform: `scale(${scale})`, transformOrigin: "top center", textAlign: "center" }}>
+const Silhouette = ({ name, centerX, scale, lift, top }: { name: string; centerX: number; scale: number; lift: number; top?: number }) => (
+  <div style={{ position: "absolute", left: centerX - 150, top: (top ?? 1420 - 620 * scale) - lift, width: 300, transform: `scale(${scale})`, transformOrigin: "top center", textAlign: "center" }}>
     <svg width={300} height={620} viewBox="0 0 300 620">
       <ellipse cx="150" cy="600" rx="120" ry="18" fill="rgba(40,20,10,.25)" />
       <circle cx="150" cy="150" r="125" fill="#6f7487" />
@@ -60,7 +60,7 @@ const ShotView = ({ scene, shot, props, from, length, speaker }: { scene: Episod
   const local = frame - from;
   const t = local / length;
   const cam = camera(shot.move, t);
-  const place: Place = scene.location.startsWith("kamar") ? "kamar" : "kantor";
+  const place: Place = scene.location.startsWith("kamar") ? "kamar" : scene.location.startsWith("teras") ? "teras" : "kantor";
   const hero = scene.visible.find((v) => v.name === props.narrator);
   const others = scene.visible.filter((v) => v.name !== props.narrator);
   const sprite = props.sprites[shot.pose ?? hero?.expression ?? "datar"];
@@ -90,10 +90,11 @@ const ShotView = ({ scene, shot, props, from, length, speaker }: { scene: Episod
           </>
         ) : null}
         {shot.size === "medium" && sprite ? <Figure sprite={sprite} height={bust ? 960 : 1380} centerX={510} top={bust ? 420 : 430} scaleY={alive} /> : null}
-        {close && sprite ? <Figure sprite={sprite} height={bust ? 1220 : 2300} centerX={510} top={bust ? 150 : 190} scaleY={alive} /> : null}
-        {close && sprite && bust ? (
+        {close && shot.who ? <Silhouette name={shot.who} centerX={510} scale={1.75} top={400} lift={speaker === shot.who ? 8 + 8 * Math.sin(seconds * 9) : 0} /> : null}
+        {close && !shot.who && sprite ? <Figure sprite={sprite} height={bust ? 1220 : 2300} centerX={510} top={bust ? 150 : 190} scaleY={alive} /> : null}
+        {close && !shot.who && sprite && bust ? (
           <div style={{ position: "absolute", left: -80, right: -80, top: 1320, bottom: -80, borderTop: "22px solid #7a4e32",
-            background: place === "kamar" ? "#6f86a8" : "#a9774d" }} />
+            background: place === "kamar" ? "#6f86a8" : place === "teras" ? "#8a5f3c" : "#a9774d" }} />
         ) : null}
       </AbsoluteFill>
       {shot.size === "lebar" ? <AbsoluteFill style={{ transform: `translateX(${cam.x * 1.8}px)` }}><Front place={place} /></AbsoluteFill> : null}
@@ -128,7 +129,15 @@ const Scene = ({ scene, index, props }: { scene: EpisodeScene; index: number; pr
   const lineStart = (i: number) => list.find((p) => p.line === i)?.from ?? 0;
 
   // Hard cut di batas frasa; daftar shot episode dipakai berurutan.
-  const cuts = [0, ...shotCuts(list.map((p) => p.from), duration), duration];
+  // Shot dengan `on` terkunci ke baris dan frasanya, supaya lelucon jatuh tepat.
+  const pinned = scene.shots.every((s) => s.on);
+  const startOf = ([line, part]: [number, number]) => {
+    const own = list.filter((p) => p.line === line);
+    return part < 0 ? (own.at(-1)?.to ?? 0) + 0.15 : Math.max(0, (own[part] ?? own[0])?.from - 0.08);
+  };
+  const cuts = pinned
+    ? [0, ...scene.shots.slice(1).map((s) => startOf(s.on!)), duration]
+    : [0, ...shotCuts(list.map((p) => p.from), duration), duration];
   const current = Math.max(0, cuts.findIndex((c, i) => time >= c && time < (cuts[i + 1] ?? Infinity)));
   const shot = scene.shots[Math.min(current, scene.shots.length - 1)];
   const from = Math.round(cuts[current] * fps);
@@ -140,6 +149,11 @@ const Scene = ({ scene, index, props }: { scene: EpisodeScene; index: number; pr
       <ShotView scene={scene} shot={shot} props={props} from={from} length={length} speaker={phrase?.speaker} />
       {/* warna karakter terkunci: di atas seluruh frame hanya vinyet tipis */}
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 85% 70% at 50% 45%, transparent 55%, rgba(10,8,25,.45))" }} />
+      {shot.label ? (
+        <div style={{ position: "absolute", left: 120, width: 780, top: 290, textAlign: "center", transform: `scale(${spring({ frame: frame - from, fps, config: { damping: 13 } })}) rotate(-2deg)` }}>
+          <span style={{ font: `900 68px ${FONT}`, color: "#fff8e6", background: "#c8321f", padding: "10px 30px", borderRadius: 10 }}>{shot.label}</span>
+        </div>
+      ) : null}
       {phrase ? (
         <div style={{ ...box(LAYOUT.subtitle), display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
           {phrase.speaker !== props.narrator ? (

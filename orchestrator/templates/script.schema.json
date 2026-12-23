@@ -148,6 +148,12 @@
                     "type": "string",
                     "minLength": 1
                   }
+                },
+                "pause": {
+                  "default": 0,
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 2
                 }
               },
               "required": [

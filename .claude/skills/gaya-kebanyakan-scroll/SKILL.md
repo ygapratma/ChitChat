@@ -38,6 +38,7 @@ Baca `references/pola-cerita.md` sebelum menulis ide atau naskah. Intinya:
 Jangan pernah menjalankan `orch approve` atas nama pemilik tanpa persetujuan yang tertulis di chat.
 
 ## Daftar shot
+- Kunci shot ke dialog dengan `on: [baris, frasa]` di `shots.json` (frasa -1 = reaksi setelah baris). Atur jeda komedi dengan `pause` di naskah.
 - Panjang shot 0,9-3 detik, sasaran 1,5. Potong di batas frasa, bukan di tengah kata. Fungsi: `shotCuts` di `studio/src/motion.ts`.
 - Tiap adegan dibuka shot lebar (siapa dan di mana), lalu medium / close-up.
 - Dua shot berurutan tidak boleh berukuran sama. Ukuran: lebar, medium dua orang, close-up (wajah 40-60% lebar), insert (tangan, layar HP, benda), dan sesekali atas-meja atau sudut rendah.
@@ -89,15 +90,15 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 ## Audio
 - VO di depan, musik mengecil saat dialog, SFX jatuh tepat di aksi.
 - Target -14 sampai -16 LUFS, puncak di bawah -1 dBTP (ketiga video contoh sekitar -14).
-- Suara harus jelas di speaker HP. `vo.py` mode clone sudah: membuat tiap baris utuh, mencoba 8 kali, membuang yang pecah atau nadanya melenceng, lalu menyamakan keras dan mengangkat kejernihan.
+- Suara harus jelas di speaker HP. `vo.py` membuat tiap baris utuh, mencoba beberapa kali, lalu memilih yang teks, logat, dan nadanya paling cocok.
 - Jangan memotong kalimat lalu menyambungnya, mengubah nada, atau mempercepat lebih dari 10%. Bila tidak muat, pendekkan naskah.
-- Periksa `vo/source.json`: `cocok` di bawah 0,85, `selisih_nada` di atas 3, atau `pecah` di atas 2 berarti baris itu diulang. Laporkan baris terburuk, bukan rata-rata.
+- Periksa `vo/source.json`: `cocok` di bawah 0,85, `indonesia` di bawah 0,95, atau `selisih_nada` di atas 3 berarti baris itu diulang. Laporkan baris terburuk, bukan rata-rata.
 - Kirim contoh suara tiap karakter ke pemilik sebelum membuat seluruh dialog. Claude tidak bisa mendengar.
 - **Suara tiap karakter wajib dari aset**: sampel `orchestrator/characters/suara/suara-<karakter>-v1.mp3` dan `kunci-suara.json`. Satu karakter satu suara di semua episode.
 - Logat harus Indonesia, bukan Melayu. Pakai VoxCPM2 (`openbmb/VoxCPM2`, Apache 2.0, mendukung Indonesia) dengan sampel karakter sebagai acuan. Jangan memakai Chatterbox mode `ms`: logatnya terbukti Melayu.
 - Teks acuan harus persis isi rekaman sampel (transkripsikan dulu; `naskah-contoh-suara.txt` tidak selalu sama). Bila berbeda, muncul kata ngawur di awal kalimat. Tulis "gw" sebagai "gue".
 - Ukur logat dengan deteksi bahasa Whisper, peluang Indonesia dibanding Melayu: di bawah 0,95 dibuat ulang.
-- `orchestrator/scripts/vo.py` mode clone masih memakai Chatterbox `ms`; pindahkan ke VoxCPM2 sebelum membuat VO episode berikutnya. Bila pemilik mengirim rekaman asli per baris, rekaman itu yang dipakai.
+- `orchestrator/scripts/vo.py <episode> characters/voices.json` mengerjakan semua ini. Baris yang tidak berubah tidak diulang. Bila pemilik mengirim rekaman asli per baris, rekaman itu yang dipakai.
 - Jangan memakai suara TTS generik, suara bawaan lain, atau meniru suara orang asli (termasuk klip meme).
 - Tiruan berstatus sementara sampai pemilik mendengar dan menyetujuinya.
 - Bila sampel tidak ada (sesi baru), minta ZIP seri; jangan mengganti dengan suara lain.

@@ -38,11 +38,17 @@ Produksi: `assets`, `render --draft`, `qa --draft`. Render penuh ditolak selama 
 
 Validator hanya memeriksa teks dan struktur: kutipan sumber dan gambar tetap diperiksa manusia.
 
-## VO sementara (opsional)
+## VO
 ```bash
-pip install piper-tts numpy
-python3 -I orchestrator/scripts/vo.py <folder_episode> <voices.json> <model.onnx>
+pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
 ```
-Model `id_ID-news_tts-medium` dari rhasspy/piper-voices berlisensi CC BY-NC-SA 4.0 (non-komersial): hanya untuk draf.
+```bash
+pip install voxcpm librosa soundfile
+```
+```bash
+python3 -I orchestrator/scripts/vo.py <folder_episode> <voices.json>
+```
+Meniru sampel tiap karakter dengan VoxCPM2 (Apache 2.0). Di CPU perlu RAM sekitar 8 GB dan kira-kira satu menit per baris.
+`voices.json`: `seed`, `takes`, `pronounce`, dan `voices.<nama>.{ref, ref_text}`; `ref_text` harus persis isi rekaman.
 
 Lisensi Remotion: https://www.remotion.dev/docs/license

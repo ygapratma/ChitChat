@@ -32,6 +32,7 @@ export function validateDossier(dossier: Dossier, config: Config, today: string)
 export function validateFacts(script: Script, dossier: Dossier, topic: Topic, config: Config): Report {
   const errors: string[] = [];
   const warnings: string[] = [];
+  if (topic.pillar !== "hidup" && !dossier.facts.length) errors.push("dossier tanpa fakta hanya untuk pilar hidup");
   const pools = {
     klaim: new Set(dossier.claims.map((c) => c.id)),
     fakta: new Set(dossier.facts.map((f) => f.id)),
@@ -68,7 +69,9 @@ export function validateFacts(script: Script, dossier: Dossier, topic: Topic, co
       }
     }
   }
-  if (!factInWindow) {
+  // Episode cerita hidup boleh tanpa fakta; begitu ada satu fakta, aturan lengkap berlaku lagi.
+  const storyOnly = topic.pillar === "hidup" && dossier.facts.length === 0;
+  if (!factInWindow && !storyOnly) {
     errors.push(`tidak ada sisipan fakta yang mulai di detik ${config.fact_window_s.from}-${config.fact_window_s.to}`);
   }
   for (const [platform, caption] of Object.entries(script.captions)) {

@@ -1,5 +1,5 @@
 // Set diorama low-poly berlapis: belakang (dinding), properti, depan (buram).
-export type Place = "kamar" | "kantor";
+export type Place = "kamar" | "kantor" | "teras";
 
 const Fan = ({ frame }: { frame: number }) => (
   <g transform="translate(880 930)">
@@ -11,8 +11,36 @@ const Fan = ({ frame }: { frame: number }) => (
   </g>
 );
 
+const Teras = ({ frame }: { frame: number }) => (
+  <svg width={1080} height={1920} viewBox="0 0 1080 1920">
+    <rect width="1080" height="1500" fill="#c9cfae" />
+    <polygon points="760,0 1080,0 1080,1500 760,1420" fill="#aab48f" />
+    <polygon points="0,1130 760,1130 1080,1160 1080,1500 760,1420 0,1480" fill="#8fa27e" />
+    <polygon points="0,1480 760,1420 1080,1500 1080,1920 0,1920" fill="#c58f6b" />
+    {[0, 1, 2, 3].map((i) => <polygon key={i} points={`${i * 260},1470 ${i * 260 + 12},1470 ${i * 340 - 110},1920 ${i * 340 - 140},1920`} fill="#b07d5b" />)}
+    <rect x="60" y="560" width="350" height="890" fill="#6e4a34" />
+    <rect x="84" y="584" width="302" height="866" fill="#a56f48" />
+    <polygon points="110,620 360,620 360,960 110,990" fill="#b98156" />
+    <polygon points="110,1040 360,1010 360,1400 110,1410" fill="#94613d" />
+    <circle cx="352" cy="1030" r="17" fill="#e8c469" />
+    <rect x="185" y="660" width="100" height="70" fill="#f3ead2" />
+    <text x="235" y="712" textAnchor="middle" fontSize="50" fontWeight="900" fill="#5b3a29" fontFamily="DejaVu Sans">07</text>
+    <rect x="520" y="640" width="200" height="270" fill="#26345c" stroke="#7a5438" strokeWidth="20" />
+    {[570, 620, 670].map((x) => <rect key={x} x={x} y="640" width="8" height="270" fill="#7a5438" />)}
+    <path d="M400 420 Q740 500 1080 400" stroke="#f3ead2" strokeWidth="6" fill="none" />
+    {[["#d98282", 560], ["#8fa6d8", 730], ["#e6b25c", 900]].map(([c, x], i) => (
+      <polygon key={String(x)} points="-55,0 55,0 65,130 -60,125" fill={String(c)} transform={`translate(${x} ${455 - i * 6}) rotate(${3 * Math.sin(frame / 22 + i)})`} />
+    ))}
+    <circle cx="470" cy="480" r="190" fill="#ffd88a" opacity="0.25" />
+    <circle cx="470" cy="480" r="34" fill="#fff0bd" />
+    <polygon points="880,1300 1010,1300 990,1440 900,1440" fill="#b5654a" />
+    {[-40, 0, 40].map((a) => <polygon key={a} points="945,1310 915,1160 945,1080 975,1160" fill="#5f8f68" transform={`rotate(${a} 945 1310)`} />)}
+    <ellipse cx="470" cy="1500" rx="50" ry="16" fill="#4f7fa8" /><ellipse cx="580" cy="1512" rx="50" ry="16" fill="#4f7fa8" />
+  </svg>
+);
+
 export const Back = ({ place, frame }: { place: Place; frame: number }) =>
-  place === "kamar" ? (
+  place === "teras" ? <Teras frame={frame} /> : place === "kamar" ? (
     <svg width={1080} height={1920} viewBox="0 0 1080 1920">
       <polygon points="0,0 760,0 760,1400 0,1480" fill="#b9bfd9" />
       <polygon points="760,0 1080,0 1080,1480 760,1400" fill="#9ea6c6" />
@@ -61,7 +89,7 @@ export const Back = ({ place, frame }: { place: Place; frame: number }) =>
 
 export const Front = ({ place }: { place: Place }) => (
   <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ position: "absolute", left: 0, top: 0, filter: "blur(6px)" }}>
-    {place === "kamar" ? (
+    {place !== "kantor" ? (
       <g>
         <polygon points="930,1920 960,1700 1080,1690 1080,1920" fill="#b5654a" />
         {[[950, 1600], [1010, 1540], [1060, 1620]].map(([x, y]) => <polygon key={x} points={`${x},1710 ${x - 50},${y} ${x + 20},${y - 40} ${x + 45},${y + 50}`} fill="#5f8f68" />)}

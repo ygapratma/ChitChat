@@ -41,4 +41,4 @@ Pola boleh digabung. Gabungan yang disukai pemilik: lucu di depan, kena di belak
 
 ## Fakta dan tren
 Episode tren atau berita tetap memakai dossier dan sisipan fakta sesuai blueprint.
-Episode cerita hidup tanpa klaim fakta baru diusulkan ke pemilik. Sampai disetujui, validator tetap mewajibkan sisipan fakta di detik 35-60; jangan mengakalinya.
+Episode cerita hidup (`pillar: "hidup"`) boleh tanpa sisipan fakta, disetujui pemilik untuk "Nunggak Kabar". Begitu ada klaim fakta, aturan lengkap berlaku lagi.

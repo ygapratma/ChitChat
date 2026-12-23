@@ -44,6 +44,10 @@ export function effect(path: string, name: string) {
     "jam berdetak": (t) => 0.5 * (hit(t % 0.5, 0, 2000, 90)),
     "ketuk tablet": (t) => 0.6 * hit(t, 0, 1400, 60),
     "hening": () => 0,
+    "gedor pintu": (t) => 0.8 * (hit(t, 0, 95, 22) + hit(t, 0.2, 88, 22) + hit(t, 0.4, 95, 22)),
+    "klik pulpen": (t) => 0.6 * (hit(t, 0, 2600, 160) + hit(t, 0.07, 1900, 160)),
+    "balik kertas": (t) => 0.3 * ((Math.sin(t * 91823.7) * 43758.5) % 1) * Math.exp(-((t - 0.15) ** 2) * 160),
+    "nada tunggu": (t) => (t < 0.9 ? 0.25 * tone(t, 425) : 0),
     "whoosh": (t) => 0.35 * (((Math.sin(t * 91823.7) * 43758.5) % 1)) * Math.exp(-((t - 0.12) ** 2) * 260),
   };
   if (!kinds[name]) throw new Error(`SFX tidak dikenal: ${name}`);

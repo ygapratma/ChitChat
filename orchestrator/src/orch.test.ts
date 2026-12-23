@@ -142,3 +142,15 @@ test("produksi butuh storyboard disetujui, status tidak bisa lompat", async () =
   assert.throws(() => assets(f.orch, f.ep), /storyboard belum disetujui/);
   assert.throws(() => f.orch.record(f.ep, "qa", {}, "qa_passed"), /tidak bisa lompat/);
 });
+
+test("episode cerita hidup boleh tanpa fakta, episode tren tidak", () => {
+  for (const [pillar, ok] of [["hidup", true], ["tren", false]] as const) {
+    const f = fixture({ pillar });
+    f.put("dossier.json", { ...f.dossier, claims: [], facts: [] });
+    const script: any = f.script();
+    script.scenes[1].lines = [{ speaker: "A", kind: "cerita", text: "halo" }];
+    script.scenes[2].lines = [{ speaker: "A", kind: "cerita", text: "dadah" }];
+    f.put("script.json", script);
+    assert.equal(f.orch.check(f.ep, "script").errors.length === 0, ok);
+  }
+});

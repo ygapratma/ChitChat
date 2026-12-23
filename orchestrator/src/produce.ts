@@ -90,10 +90,10 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
       const file = `vo/${scene.id}-${i + 1}.mp3`;
       if (!existsSync(join(out, file))) {
         missing.push(`VO ${file} (${line.speaker}, ${cast.characters[line.speaker].voice_id})`);
-        return { speaker: line.speaker, text: line.text };
+        return { speaker: line.speaker, text: line.text, pause: line.pause };
       }
       add(file, vo?.source ?? cast.characters[line.speaker].voice_id, vo?.license ?? "milik pemilik seri");
-      return { speaker: line.speaker, text: line.text, shouts: vo?.shouts?.[`${scene.id}-${i + 1}`], vo: file, voSeconds: Number(probe(join(out, file)).format.duration) };
+      return { speaker: line.speaker, text: line.text, pause: line.pause, shouts: vo?.shouts?.[`${scene.id}-${i + 1}`], vo: file, voSeconds: Number(probe(join(out, file)).format.duration) };
     }),
   }));
 

@@ -1,4 +1,4 @@
-export type Line = { speaker: string; text: string; vo?: string; voSeconds?: number; shouts?: number[] };
+export type Line = { speaker: string; text: string; vo?: string; voSeconds?: number; shouts?: number[]; pause?: number };
 export type Phrase = { speaker: string; text: string; from: number; to: number; line: number };
 
 /** Potong dialog jadi frasa pendek: di tanda baca, maksimal 4 kata / 26 karakter. */
@@ -9,7 +9,7 @@ export function phrases(text: string): string[] {
   for (const word of text.split(/\s+/).filter(Boolean)) {
     if (current.length && [...current, word].join(" ").length > 26) flush();
     current.push(word);
-    if (/[.?!,:]$/.test(word) || current.length === 4) flush();
+    if (/[.?!:]["”]?$/.test(word) || (/,$/.test(word) && current.length > 1) || current.length === 4) flush();
   }
   flush();
   return out;
@@ -28,6 +28,7 @@ export function schedule(lines: Line[], duration: number, lead = 0): Phrase[] {
   const result: Phrase[] = [];
   let clock = recorded ? lead : 0;
   lines.forEach((line, index) => {
+    if (recorded) clock += line.pause ?? 0;
     const span = weight(line) * scale;
     const parts = phrases(line.text);
     const chars = parts.reduce((n, p) => n + p.length, 0);
