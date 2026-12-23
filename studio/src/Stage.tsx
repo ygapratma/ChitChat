@@ -113,8 +113,8 @@ const Rain = ({ amount }: { amount: number }) => {
   );
 };
 
-const Ticks = ({ count }: { count: 1 | 2 }) => (
-  <svg width={46} height={26} viewBox="0 0 46 26" style={{ marginLeft: 8, verticalAlign: "-3px" }} fill="none" stroke="#7d8b91" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
+const Ticks = ({ count, grow }: { count: 1 | 2; grow: number }) => (
+  <svg width={46 * grow} height={26 * grow} viewBox="0 0 46 26" style={{ marginLeft: 8, verticalAlign: "-3px" }} fill="none" stroke="#7d8b91" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
     <path d="M6 14 L13 21 L28 5" />{count === 2 ? <path d="M20 19 L22 21 L38 5" /> : null}
   </svg>
 );
@@ -143,7 +143,7 @@ const ChatScreen = ({ chat }: { chat: Chat }) => {
                   {m.day ? <div style={{ alignSelf: "center", background: "#d8e4ea", borderRadius: 14, padding: "4px 20px", font: `600 26px/1.4 ${FONT}`, color: "#4e5d66" }}>{m.day}</div> : null}
                   <div style={{ alignSelf: m.me ? "flex-end" : "flex-start", background: m.me ? "#d3f0c4" : "#fff", borderRadius: 24, padding: "14px 22px 8px", maxWidth: 560, boxShadow: "0 3px 5px rgba(0,0,0,.13)", opacity: p, transform: `translateY(${(1 - p) * 26}px)` }}>
                     {m.text}
-                    <div style={{ textAlign: "right", font: `500 24px/1.4 ${FONT}`, color: "#7d8b91" }}>{m.time}{m.ticks ? <Ticks count={m.ticks} /> : null}</div>
+                    <div style={{ textAlign: "right", font: `500 24px/1.4 ${FONT}`, color: "#7d8b91" }}>{m.time}{m.ticks ? <Ticks count={m.ticks} grow={m.ticks === 1 && f ? 1 + 1.1 * easeInOut((t - f.at - 0.5) / 0.9) : 1} /> : null}</div>
                   </div>
                 </div>
               );

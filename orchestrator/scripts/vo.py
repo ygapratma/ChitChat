@@ -46,6 +46,13 @@ def pitch(x):
     f = f[~np.isnan(f)]
     return float(np.median(f)) if len(f) else 0.0
 
+def ending(x):
+    """Gerak nada kata terakhir dalam semiton; positif = naik seperti bertanya."""
+    f, _, _ = librosa.pyin(librosa.resample(x[-int(RATE * 0.6):], orig_sr=RATE, target_sr=16000), fmin=60, fmax=450, sr=16000, frame_length=1024, hop_length=160)
+    f = f[~np.isnan(f)][-32:]
+    k = len(f) // 3
+    return float(12 * np.log2(np.median(f[-k:]) / np.median(f[:k]))) if k >= 3 else 0.0
+
 def soften(x):
     x = librosa.effects.trim(x, top_db=38)[0].copy()
     n = int(RATE * 0.012)
@@ -80,10 +87,12 @@ def speak(name, text, direction=""):
         seconds = len(x) / RATE
         off = abs(12 * np.log2(max(pitch(x), 1) / tone))
         score = match + 0.5 * min(accent, 0.95) - 0.04 * max(0, off - 2) - 0.3 * max(0, seconds - limit) - 0.3 * max(0, floor - seconds)
-        print("  coba", take, bool(guided), json.dumps({"cocok": round(match, 2), "id": round(accent, 2), "nada": round(off, 1), "detik": round(seconds, 2), "batas": round(limit, 2)}), flush=True)
+        rise = ending(x) if cfg.get("fall") and not text.rstrip().endswith("?") else 0.0
+        score -= 0.06 * max(0, rise)
+        print("  coba", take, bool(guided), json.dumps({"cocok": round(match, 2), "id": round(accent, 2), "nada": round(off, 1), "detik": round(seconds, 2), "batas": round(limit, 2), "akhir": round(rise, 1)}), flush=True)
         if best is None or score > best[0]:
-            best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "detik": round(seconds, 2)})
-        if best[2]["cocok"] >= cfg.get("match", 0.93) and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 3 and best[2]["detik"] <= limit * 1.1 and best[2]["detik"] >= floor * 0.97:
+            best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "detik": round(seconds, 2)}, rise)
+        if best[3] <= 0.5 and best[2]["cocok"] >= cfg.get("match", 0.93) and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 3 and best[2]["detik"] <= limit * 1.1 and best[2]["detik"] >= floor * 0.97:
             break
     return best[1], best[2]
 
