@@ -113,5 +113,11 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 - Frame berurutan di tiap gerak kamera dan sambungan: tidak patah.
 - Jujur soal yang belum ada (sheet, VO, pose); jangan diganti diam-diam.
 
-## Batas aset saat ini
-Referensi dirender 3D sehingga bebas sudut. Aset seri ini gambar diam: close-up dan insert bisa dibuat dengan crop, pan, dan parallax lapisan, tetapi sudut baru (atas, rendah, menoleh) butuh gambar pose baru atau model 3D. Mengirim sheet ke layanan pembuat 3D perlu izin pemilik.
+## Boneka 2D dan benda realistis (arah pemilik)
+- Karakter: boneka 2D bersendi (`studio/src/Puppet.tsx`, `rig.ts`), rupa dari `orchestrator/characters/rig/` (privat). Rupa mengikuti sheet; rupa baru butuh persetujuan pemilik.
+- Setiap baris dialog punya ekspresi (`MOODS`) dan gerak tangan sendiri. Pendengar juga bereaksi. Mata dan alis bergerak lebih dulu, badan menyusul.
+- Mulut mengikuti keras-lembut VO; kedip dan napas otomatis. Jarak antar-pose minimal 0,34 detik.
+- Benda dan ruangan: realistis, dirender Blender lewat `orchestrator/scripts/benda3d.py`. Merek selalu karangan.
+- Warna suasana hanya mengenai latar, supaya warna karakter tetap terkunci.
+- Adegan disusun di komposisi `Stage`; periksa rupa dengan komposisi `RigSheet`.
+- Cerita harus masuk akal: jelaskan dari mana tokoh tahu sesuatu, dan pakai kalimat yang benar-benar diucapkan orang di rumah.

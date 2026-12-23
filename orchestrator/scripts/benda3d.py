@@ -1,0 +1,538 @@
+"""Merender benda dan ruangan realistis (Blender Cycles) untuk latar dan insert.
+
+Pakai: python benda3d.py <nama> <folder_tekstur> <keluar.png> [sampel]
+Nama ada di SCENES. Benda pegangan ("pegang_*") keluar dengan latar transparan.
+"""
+import math, random, sys
+import bpy
+import bmesh  # harus sesudah bpy
+from mathutils import Vector
+
+NAME, TEX, OUT = sys.argv[1:4]
+SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 64
+rnd = random.Random(7)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+
+def mat(name, color, rough=0.6, bump=0.0, scale=20.0, metal=0.0, vary=0.0, image=None, stretch=None, coat=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    b = n["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*color, 1)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    b.inputs["Coat Weight"].default_value = coat
+    if bump or vary:
+        co = n.new("ShaderNodeTexCoord")
+        mp = n.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = stretch or (1, 1, 1)
+        tx = n.new("ShaderNodeTexNoise")
+        tx.inputs["Scale"].default_value = scale
+        tx.inputs["Detail"].default_value = 8
+        l.new(co.outputs["Object"], mp.inputs[0])
+        l.new(mp.outputs[0], tx.inputs["Vector"])
+        if bump:
+            bp = n.new("ShaderNodeBump")
+            bp.inputs["Strength"].default_value = bump
+            bp.inputs["Distance"].default_value = 0.02
+            l.new(tx.outputs["Fac"], bp.inputs["Height"])
+            l.new(bp.outputs[0], b.inputs["Normal"])
+        if vary:
+            r = n.new("ShaderNodeValToRGB")
+            r.color_ramp.elements[0].position, r.color_ramp.elements[1].position = 0.3, 0.7
+            r.color_ramp.elements[0].color = (*[c * (1 - vary) for c in color], 1)
+            r.color_ramp.elements[1].color = (*[min(1, c * (1 + vary * 0.5)) for c in color], 1)
+            l.new(tx.outputs["Fac"], r.inputs[0])
+            l.new(r.outputs[0], b.inputs["Base Color"])
+    if image:
+        im = n.new("ShaderNodeTexImage")
+        im.image = bpy.data.images.load(f"{TEX}/{image}")
+        l.new(im.outputs[0], b.inputs["Base Color"])
+    return m
+
+
+def done(o, m, smooth=False, bevel=0.0):
+    if m:
+        o.data.materials.append(m)
+    if bevel:
+        mod = o.modifiers.new("b", "BEVEL")
+        mod.width, mod.segments = bevel, 3
+    if smooth:
+        for f in o.data.polygons:
+            f.use_smooth = True
+    return o
+
+
+def box(loc, size, m, rot=(0, 0, 0), bevel=0.006):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
+    o = bpy.context.object
+    o.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return done(o, m, bevel=bevel)
+
+
+def cyl(loc, r, h, m, rot=(0, 0, 0), bevel=0.0):
+    bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=h, vertices=64, location=loc, rotation=rot)
+    return done(bpy.context.object, m, True, bevel)
+
+
+def lathe(profile, m, loc=(0, 0, 0), thick=0.0):
+    k = 64
+    v = [(r * math.cos(2 * math.pi * i / k), r * math.sin(2 * math.pi * i / k), z) for r, z in profile for i in range(k)]
+    f = [(a * k + i, a * k + (i + 1) % k, (a + 1) * k + (i + 1) % k, (a + 1) * k + i) for a in range(len(profile) - 1) for i in range(k)]
+    me = bpy.data.meshes.new("l")
+    me.from_pydata(v, [], f)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    o = bpy.data.objects.new("l", me)
+    o.location = loc
+    scene.collection.objects.link(o)
+    if thick:
+        o.modifiers.new("s", "SOLIDIFY").thickness = thick
+    return done(o, m, True)
+
+
+def tube(points, r, m, cyclic=False):
+    cu = bpy.data.curves.new("t", "CURVE")
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", r, 4
+    sp = cu.splines.new("NURBS")
+    sp.points.add(len(points) - 1)
+    for q, c in zip(sp.points, points):
+        q.co = (*c, 1)
+    sp.use_endpoint_u, sp.order_u, sp.use_cyclic_u = True, 4, cyclic
+    o = bpy.data.objects.new("t", cu)
+    scene.collection.objects.link(o)
+    cu.materials.append(m)
+    return o
+
+
+def cloth(loc, w, h, m, waves=5, depth=0.05, rot=(0, 0, 0), taper=0.0, uv=False):
+    nx, nz = 60, 40
+    v, f, uvs = [], [], []
+    for j in range(nz + 1):
+        for i in range(nx + 1):
+            u, t = i / nx, j / nz
+            x = (u - 0.5) * w * (1 - taper * (1 - t))
+            v.append((x, depth * math.sin(u * waves * 2 * math.pi + t) * (0.35 + 0.65 * (1 - t)), (t - 1) * h))
+            uvs.append((u, t))
+    for j in range(nz):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            f.append((a, a + 1, a + nx + 2, a + nx + 1))
+    me = bpy.data.meshes.new("c")
+    me.from_pydata(v, [], f)
+    o = bpy.data.objects.new("c", me)
+    o.location, o.rotation_euler = loc, rot
+    scene.collection.objects.link(o)
+    o.modifiers.new("s", "SOLIDIFY").thickness = 0.004
+    return done(o, m, True)
+
+
+def light(loc, target, energy, size, color):
+    d = bpy.data.lights.new("a", "AREA")
+    d.energy, d.size, d.color = energy, size, color
+    o = bpy.data.objects.new("a", d)
+    o.location = loc
+    o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(o)
+
+
+def bulb(loc, energy, color, r=0.05):
+    d = bpy.data.lights.new("p", "POINT")
+    d.energy, d.color, d.shadow_soft_size = energy, color, r
+    o = bpy.data.objects.new("p", d)
+    o.location = loc
+    scene.collection.objects.link(o)
+
+
+def camera(loc, target, lens=50, blur=0.0, focus=None):
+    d = bpy.data.cameras.new("c")
+    d.lens = lens
+    if blur:
+        d.dof.use_dof, d.dof.aperture_fstop = True, blur
+        d.dof.focus_distance = (Vector(focus or target) - Vector(loc)).length
+    o = bpy.data.objects.new("c", d)
+    o.location = loc
+    o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(o)
+    scene.camera = o
+
+
+def world(color, strength):
+    w = bpy.data.worlds.new("w")
+    w.use_nodes = True
+    w.node_tree.nodes["Background"].inputs[0].default_value = (*color, 1)
+    w.node_tree.nodes["Background"].inputs[1].default_value = strength
+    scene.world = w
+
+
+def wood(name="kayu", color=(0.30, 0.15, 0.07), rough=0.45):
+    return mat(name, color, rough, 0.25, 6, vary=0.55, stretch=(1, 14, 14))
+
+
+def plant(loc, s=1.0, tall=9):
+    lathe([(0.0, 0), (0.11 * s, 0), (0.15 * s, 0.24 * s), (0.165 * s, 0.24 * s), (0.165 * s, 0.28 * s), (0.14 * s, 0.28 * s), (0.13 * s, 0.22 * s), (0, 0.22 * s)],
+          mat("pot", (0.55, 0.2, 0.1), 0.85, 0.2, 40, vary=0.3), loc)
+    leaf = mat("daun", (0.07, 0.25, 0.06), 0.42, 0.1, 30, vary=0.5)
+    for i in range(tall * 2):
+        a, up, r = i * 2.4, 0.35 + rnd.random() * 0.5, 0.18 + rnd.random() * 0.25
+        n = 10
+        v, f = [], []
+        for k in range(n + 1):
+            t = k / n
+            w = 0.045 * s * math.sin(math.pi * min(1, t * 0.95 + 0.05)) ** 0.8
+            d = r * s * t
+            z = (up * math.sin(t * 1.9)) * s
+            for side in (-1, 0, 1):
+                v.append((math.cos(a) * d - math.sin(a) * w * side, math.sin(a) * d + math.cos(a) * w * side, z + (0.012 * s if side else 0)))
+        for k in range(n):
+            for q in (0, 1):
+                b = k * 3 + q
+                f.append((b, b + 1, b + 4, b + 3))
+        me = bpy.data.meshes.new("d")
+        me.from_pydata(v, [], f)
+        o = bpy.data.objects.new("d", me)
+        o.location = (loc[0], loc[1], loc[2] + 0.22 * s)
+        scene.collection.objects.link(o)
+        done(o, leaf, True)
+
+
+def sandal(loc, rot, color):
+    m = mat("karet", color, 0.7, 0.1, 80)
+    for dx in (-0.06, 0.06):
+        c, s = math.cos(rot), math.sin(rot)
+        x, y = loc[0] + dx * c, loc[1] + dx * s
+        o = cyl((x, y, loc[2] + 0.012), 0.05, 0.022, m, (0, 0, rot), 0.004)
+        o.scale = (0.9, 2.3, 1)
+        tip = lambda a, b, z: (x + a * c - b * s, y + a * s + b * c, loc[2] + z)
+        tube([tip(-0.04, -0.03, 0.02), tip(-0.02, 0.03, 0.06), tip(0, 0.07, 0.025), tip(0.02, 0.03, 0.06), tip(0.04, -0.03, 0.02)], 0.006, m)
+
+
+# ---------- ruangan ----------
+def tiles(w, d, size, m1, grout, y0=0.0):
+    box((0, y0, -0.03), (w, d, 0.04), grout, bevel=0)
+    nx, ny = int(w / size), int(d / size)
+    for i in range(nx):
+        for j in range(ny):
+            box((-w / 2 + (i + 0.5) * size, y0 - d / 2 + (j + 0.5) * size, -0.008), (size - 0.008, size - 0.008, 0.016), m1, bevel=0.003)
+
+
+def window(x, y, z, w, h, frame, glow, bars=True):
+    box((x, y - 0.01, z), (w, 0.02, h), glow, bevel=0)
+    for dx in (-w / 2, 0, w / 2):
+        box((x + dx, y - 0.04, z), (0.05, 0.07, h + 0.05), frame)
+    for dz in (-h / 2, h / 2):
+        box((x, y - 0.04, z + dz), (w + 0.1, 0.09, 0.05), frame)
+    if bars:
+        iron = mat("besi", (0.05, 0.05, 0.05), 0.4, metal=0.7)
+        for i in range(1, 8):
+            cyl((x - w / 2 + i * w / 8, y - 0.06, z), 0.008, h, iron)
+
+
+def emit(color, strength):
+    m = bpy.data.materials.new("e")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*color, 1)
+    b.inputs["Emission Color"].default_value = (*color, 1)
+    b.inputs["Emission Strength"].default_value = strength
+    return m
+
+
+def teras():
+    """Teras kos sore: pintu kayu, jendela terali, jemuran, sandal, galon."""
+    world((0.55, 0.68, 0.9), 0.55)
+    tiles(4.8, 4.0, 0.4, mat("keramik", (0.52, 0.42, 0.34), 0.28, 0.05, 12, vary=0.22), mat("nat", (0.2, 0.17, 0.15), 0.9), y0=0.2)
+    wall = mat("tembok", (0.38, 0.55, 0.47), 0.88, 0.18, 9, vary=0.2)
+    box((0, 1.55, 2.4), (6, 0.1, 5.0), wall, bevel=0)
+    box((0, 1.49, 0.22), (6, 0.03, 0.44), mat("plint", (0.22, 0.32, 0.28), 0.8, 0.2, 14, vary=0.35), bevel=0.004)
+    w = wood()
+    box((-0.95, 1.47, 1.05), (0.86, 0.06, 2.1), w)
+    for dz in (0.55, 1.5):
+        box((-0.95, 1.43, dz), (0.6, 0.03, 0.66), wood("panel", (0.24, 0.115, 0.05)), bevel=0.02)
+    for dx in (-0.47, 0.47):
+        box((-0.95 + dx, 1.46, 1.08), (0.09, 0.1, 2.2), wood("kusen", (0.2, 0.09, 0.04)))
+    box((-0.95, 1.46, 2.16), (1.03, 0.1, 0.09), wood("kusen", (0.2, 0.09, 0.04)))
+    cyl((-0.64, 1.38, 1.0), 0.03, 0.05, mat("gagang", (0.75, 0.6, 0.3), 0.25, metal=1), (math.pi / 2, 0, 0))
+    window(0.95, 1.5, 1.45, 0.95, 1.0, wood("jendela", (0.26, 0.12, 0.05)), emit((1.0, 0.72, 0.38), 1.6))
+    cloth((0.72, 1.43, 1.9), 0.42, 0.95, mat("gorden", (0.75, 0.5, 0.3), 0.9), 4, 0.02)
+    rope = [(-2.2, 1.0, 2.42), (-0.7, 0.95, 2.34), (0.7, 0.95, 2.34), (2.2, 1.0, 2.42)]
+    tube(rope, 0.006, mat("tali", (0.85, 0.85, 0.8), 0.8))
+    for x, cw, ch, c in ((-1.45, 0.42, 0.5, (0.6, 0.16, 0.18)), (0.05, 0.46, 0.55, (0.12, 0.25, 0.5)), (0.62, 0.36, 0.42, (0.85, 0.8, 0.7)), (1.5, 0.44, 0.52, (0.8, 0.5, 0.12))):
+        cloth((x, 0.96, 2.36), cw, ch, mat("jemuran", c, 0.95, 0.1, 60, vary=0.15), 2.5, 0.025)
+        for dx in (-cw / 2 + 0.04, cw / 2 - 0.04):
+            box((x + dx, 0.955, 2.37), (0.012, 0.03, 0.06), mat("jepit", (0.9, 0.75, 0.2), 0.5), bevel=0.003)
+    plant((1.72, 1.1, 0), 1.25)
+    plant((-1.75, 1.15, 0), 1.0, 7)
+    sandal((-0.6, 0.95, 0), 0.25, (0.08, 0.2, 0.55))
+    sandal((-1.15, 0.98, 0), -0.15, (0.6, 0.12, 0.1))
+    blue = mat("galon", (0.12, 0.4, 0.75), 0.15, coat=0.6)
+    lathe([(0, 0), (0.13, 0), (0.14, 0.03), (0.13, 0.12), (0.14, 0.2), (0.13, 0.28), (0.13, 0.34), (0.05, 0.42), (0.035, 0.44), (0.035, 0.49), (0, 0.49)], blue, (0.42, 1.22, 0))
+    bulb((0.1, 0.9, 2.75), 45, (1, 0.75, 0.45), 0.08)
+    light((-3, -3.2, 4.2), (0, 0.8, 0.8), 330, 1.6, (1, 0.86, 0.68))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+def bulbwarm():
+    bulb((0.2, 0.2, 2.5), 60, (1, 0.8, 0.55), 0.12)
+
+
+def kamar():
+    """Kamar kos malam: kasur lantai, meja lipat, kipas, gantungan baju."""
+    world((0.05, 0.08, 0.2), 0.5)
+    tiles(4.8, 4.0, 0.4, mat("keramik", (0.62, 0.6, 0.56), 0.25, 0.04, 12, vary=0.1), mat("nat", (0.3, 0.28, 0.26), 0.9), y0=0.2)
+    box((0, 1.55, 2.4), (6, 0.1, 5.0), mat("tembok", (0.72, 0.6, 0.48), 0.9, 0.15, 9, vary=0.14), bevel=0)
+    window(-0.95, 1.5, 1.75, 0.95, 0.9, wood("jendela", (0.24, 0.11, 0.05)), emit((0.05, 0.1, 0.28), 0.6))
+    for x in (-1.5, -0.4):
+        cloth((x, 1.4, 2.32), 0.4, 1.15, mat("gorden", (0.2, 0.32, 0.5), 0.95, 0.1, 50, vary=0.2), 4, 0.03)
+    cyl((-0.95, 1.4, 2.33), 0.012, 1.7, mat("rel", (0.6, 0.55, 0.45), 0.3, metal=1), (0, math.pi / 2, 0))
+    box((0.55, 0.95, 0.1), (2.0, 0.95, 0.2), mat("kasur", (0.25, 0.38, 0.5), 0.95, 0.3, 26, vary=0.2), bevel=0.06)
+    pil = box((1.2, 1.1, 0.27), (0.6, 0.4, 0.16), mat("bantal", (0.85, 0.82, 0.76), 0.95, 0.25, 14), (0, 0, 0.12), 0.07)
+    cloth((0.2, 0.52, 0.215), 0.9, 0.2, mat("selimut", (0.65, 0.3, 0.2), 0.98, 0.3, 60, vary=0.3), 3, 0.03)
+    box((0.1, 0.92, 0.22), (0.95, 0.8, 0.05), mat("selimut2", (0.65, 0.3, 0.2), 0.98, 0.5, 18, vary=0.3), (0, 0, 0.08), 0.02)
+    iron = mat("gantung", (0.7, 0.7, 0.72), 0.3, metal=1)
+    cyl((1.1, 1.38, 2.15), 0.012, 1.3, iron, (0, math.pi / 2, 0))
+    for x, c, ch in ((0.65, (0.2, 0.28, 0.2), 0.7), (0.95, (0.8, 0.78, 0.72), 0.62), (1.25, (0.12, 0.15, 0.28), 0.72), (1.55, (0.5, 0.16, 0.14), 0.6)):
+        cloth((x, 1.36, 2.12), 0.3, ch, mat("baju", c, 0.95, 0.15, 60, vary=0.2), 2, 0.05)
+    box((-1.6, 1.0, 0.36), (0.8, 0.5, 0.03), wood("meja", (0.45, 0.27, 0.13)))
+    for x in (-1.95, -1.25):
+        for y in (0.8, 1.2):
+            cyl((x, y, 0.17), 0.016, 0.35, iron)
+    fan = mat("kipas", (0.85, 0.85, 0.82), 0.35)
+    cyl((-1.7, 1.05, 0.39), 0.09, 0.03, fan)
+    cyl((-1.7, 1.05, 0.5), 0.014, 0.22, fan)
+    for r in (0.05, 0.09, 0.13, 0.165):
+        tube([(-1.7 + r * math.cos(a), 0.98, 0.72 + r * math.sin(a)) for a in [i * math.pi / 8 for i in range(16)]], 0.003, fan, True)
+    for a in range(3):
+        box((-1.7 + 0.07 * math.cos(a * 2.09), 1.02, 0.72 + 0.07 * math.sin(a * 2.09)), (0.13, 0.01, 0.075), mat("bilah", (0.3, 0.55, 0.7), 0.3), (0, -a * 2.09, 0.0), 0.004)
+    cyl((-1.42, 0.95, 0.43), 0.035, 0.1, mat("gelas", (0.8, 0.3, 0.15), 0.2, coat=1))
+    bulb((0.1, 0.1, 2.7), 85, (1, 0.8, 0.56), 0.15)
+    light((-2.6, -2.8, 3.2), (0, 0.8, 0.9), 90, 1.6, (1, 0.85, 0.7))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+def dapur():
+    """Dapur rumah Ibu di kampung, sore: kompor, panci, toples kerupuk, jendela."""
+    world((0.75, 0.75, 0.7), 0.35)
+    tiles(4.8, 4.0, 0.3, mat("tegel", (0.55, 0.3, 0.2), 0.35, 0.08, 14, vary=0.3), mat("nat", (0.25, 0.2, 0.17), 0.9), y0=0.2)
+    box((0, 1.55, 2.4), (6, 0.1, 5.0), mat("tembok", (0.78, 0.72, 0.55), 0.9, 0.22, 8, vary=0.2), bevel=0)
+    window(-0.55, 1.5, 1.85, 1.1, 0.85, wood("jendela", (0.25, 0.32, 0.2)), emit((1.0, 0.78, 0.45), 2.6), bars=False)
+    for x in (-1.12, 0.0):
+        cloth((x, 1.4, 2.35), 0.32, 1.05, mat("gorden", (0.85, 0.45, 0.35), 0.95, 0.1, 50, vary=0.2), 3, 0.025)
+    top = wood("meja", (0.36, 0.2, 0.1))
+    box((0, 1.2, 0.86), (4.4, 0.66, 0.06), top)
+    box((0, 1.24, 0.42), (4.3, 0.55, 0.82), wood("lemari", (0.42, 0.26, 0.14)), bevel=0.01)
+    for x in (-1.6, -0.8, 0.0, 0.8, 1.6):
+        box((x, 0.955, 0.42), (0.72, 0.02, 0.7), wood("pintu", (0.33, 0.19, 0.09)), bevel=0.012)
+    steel = mat("baja", (0.75, 0.75, 0.76), 0.22, 0.04, 40, metal=1)
+    box((1.05, 1.18, 0.94), (0.72, 0.42, 0.1), steel, bevel=0.012)
+    for x in (0.87, 1.23):
+        cyl((x, 1.18, 1.0), 0.075, 0.02, mat("tungku", (0.03, 0.03, 0.03), 0.5))
+    lathe([(0, 0), (0.13, 0), (0.14, 0.02), (0.14, 0.17), (0.15, 0.175), (0.15, 0.185), (0.08, 0.215), (0, 0.225)], steel, (0.87, 1.18, 1.02))
+    cyl((0.87, 1.18, 1.26), 0.02, 0.03, mat("tutup", (0.02, 0.02, 0.02), 0.4))
+    lathe([(0, 0), (0.09, 0.0), (0.17, 0.07), (0.18, 0.085)], mat("wajan", (0.05, 0.05, 0.05), 0.35, metal=0.8), (1.26, 1.18, 1.01), 0.006)
+    can = mat("kaleng", (0.75, 0.12, 0.08), 0.35, coat=0.5)
+    cyl((-1.55, 1.25, 1.09), 0.14, 0.4, can, bevel=0.01)
+    cyl((-1.55, 1.25, 1.31), 0.145, 0.03, steel, bevel=0.006)
+    lathe([(0, 0), (0.07, 0), (0.075, 0.2), (0.055, 0.26), (0.055, 0.29), (0, 0.29)], mat("termos", (0.15, 0.4, 0.42), 0.3, coat=0.6), (0.36, 1.25, 0.89))
+    for i, c in enumerate(((0.8, 0.1, 0.05), (0.8, 0.1, 0.05), (0.75, 0.5, 0.1))):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.045, location=(-1.05 + i * 0.09, 1.1, 0.93))
+        done(bpy.context.object, mat("tomat", c, 0.3, coat=0.4), True)
+    for i, x in enumerate((0.65, 0.95, 1.25, 1.55)):
+        lathe([(0, 0), (0.06, 0), (0.12, 0.08), (0.12, 0.1)], steel if i % 2 else mat("enamel", (0.85, 0.88, 0.85), 0.25, coat=1), (x, 1.38, 1.9), 0.006)
+    box((1.1, 1.4, 1.87), (1.3, 0.24, 0.04), top)
+    light((-2.4, -2.8, 3.4), (0, 0.8, 1.0), 210, 1.6, (1, 0.84, 0.62))
+    bulb((0.3, 0.2, 2.7), 35, (1, 0.8, 0.55), 0.15)
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+# ---------- insert dan benda pegangan ----------
+def textured(w, h, image, loc=(0, 0, 0), rot=(0, 0, 0), puff=0.0, crinkle=0.0, rough=0.5, coat=0.0, curl=0.0):
+    nx, ny = 90, 110
+    v, f = [], []
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            u, t = i / nx, j / ny
+            edge = (math.sin(math.pi * u) * math.sin(math.pi * min(1, max(0, (t - 0.07) / 0.86)))) ** 0.45 if puff and 0.07 < t < 0.93 else 0
+            z = puff * edge + curl * (u - 0.5) ** 2 * 4
+            if crinkle:
+                z += crinkle * edge * (math.sin(u * 23 + t * 9) * math.sin(t * 17 - u * 6) + 0.6 * math.sin(u * 41 - t * 33))
+                if t < 0.07 or t > 0.93:
+                    z += crinkle * 0.6 * math.sin(u * 160)
+            v.append(((u - 0.5) * w, (t - 0.5) * h, z))
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            f.append((a, a + 1, a + nx + 2, a + nx + 1))
+    me = bpy.data.meshes.new("x")
+    me.from_pydata(v, [], f)
+    layer = me.uv_layers.new()
+    for p in me.polygons:
+        for li in p.loop_indices:
+            i = me.loops[li].vertex_index
+            layer.data[li].uv = ((i % (nx + 1)) / nx, (i // (nx + 1)) / ny)
+    o = bpy.data.objects.new("x", me)
+    o.location, o.rotation_euler = loc, rot
+    scene.collection.objects.link(o)
+    return done(o, mat("tekstur", (1, 1, 1), rough, image=image, coat=coat), True)
+
+
+def table():
+    world((0.6, 0.55, 0.5), 0.35)
+    box((0, 0.3, -0.05), (3, 2.4, 0.1), wood("meja", (0.33, 0.17, 0.08), 0.35), bevel=0)
+    light((-0.9, 0.7, 1.1), (0, 0, 0), 22, 0.35, (1, 0.86, 0.68))
+    light((1.2, -0.6, 1.0), (0, 0, 0), 5, 0.8, (0.7, 0.8, 1))
+
+
+def noodles(loc=(0, 0, 0)):
+    s = loc
+    lathe([(0, 0), (0.045, 0), (0.05, 0.012), (0.1, 0.06), (0.112, 0.085)], mat("mangkuk", (0.88, 0.87, 0.82), 0.12, coat=1), s, 0.005)
+    ms = [mat(f"mi{i}", c, 0.28, coat=0.5) for i, c in enumerate(((0.72, 0.38, 0.09), (0.8, 0.48, 0.14), (0.62, 0.3, 0.06)))]
+    for i in range(150):
+        a, r = rnd.random() * 6.28, rnd.random() ** 0.5 * 0.075
+        x, y, pts = math.cos(a) * r, math.sin(a) * r, []
+        d = rnd.random() * 6.28
+        for k in range(9):
+            q = math.hypot(x, y)
+            if q > 0.088:
+                x, y = x * 0.088 / q, y * 0.088 / q
+            pts.append((s[0] + x, s[1] + y, s[2] + 0.07 + 0.022 * (1 - (q / 0.1) ** 2) + rnd.random() * 0.016))
+            d += rnd.uniform(-0.9, 0.9)
+            x, y = x + math.cos(d) * 0.016, y + math.sin(d) * 0.016
+        tube(pts, 0.0021, ms[i % 3])
+    egg = lathe([(0, 0.012), (0.018, 0.01), (0.034, 0.006), (0.044, 0.002), (0.047, 0)], mat("putih", (0.92, 0.9, 0.84), 0.3, 0.2, 60, coat=0.4), (s[0] + 0.022, s[1] - 0.012, s[2] + 0.104))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.018, location=(s[0] + 0.02, s[1] - 0.014, s[2] + 0.112))
+    bpy.context.object.scale = (1, 1, 0.55)
+    done(bpy.context.object, mat("kuning", (0.95, 0.42, 0.03), 0.18, coat=1), True)
+    for i in range(16):
+        a, r = rnd.random() * 6.28, rnd.random() * 0.075
+        box((s[0] + math.cos(a) * r, s[1] + math.sin(a) * r, s[2] + 0.108), (0.008, 0.004, 0.0025), mat("bawang", (0.15, 0.42, 0.08), 0.4), (rnd.random(), rnd.random(), a), 0.0008)
+
+
+def insert_mi():
+    table()
+    noodles((0.03, -0.045, 0))
+    textured(0.13, 0.155, "mi.png", (-0.045, 0.12, 0.085), (1.2, 0, 0.12), 0.016, 0.0016, 0.22, 0.7)
+    metal = mat("garpu", (0.8, 0.8, 0.8), 0.18, metal=1)
+    tube([(0.19, -0.13, 0.004), (0.19, -0.02, 0.006), (0.185, 0.03, 0.01), (0.182, 0.06, 0.006)], 0.0035, metal)
+    for i in range(4):
+        tube([(0.174 + i * 0.006, 0.055, 0.007), (0.174 + i * 0.006, 0.08, 0.012), (0.174 + i * 0.006, 0.1, 0.006)], 0.0014, metal)
+    camera((0.01, -0.56, 0.43), (0.0, -0.01, 0.045), 46, 3.5, (0.05, -0.05, 0.08))
+
+
+def insert_obat():
+    table()
+    foil = mat("foil", (0.82, 0.82, 0.84), 0.28, 0.35, 90, metal=0.9)
+    box((-0.03, -0.03, 0.004), (0.12, 0.058, 0.003), foil, (0, 0, 0.35), 0.001)
+    c, sn = math.cos(0.35), math.sin(0.35)
+    for i in range(5):
+        for j in range(2):
+            if (i, j) in ((3, 0), (4, 1)):
+                m = mat("kosong", (0.25, 0.25, 0.27), 0.4, metal=0.8)
+            else:
+                m = mat("pil", (0.9, 0.88, 0.82), 0.25, coat=1)
+            x, y = (i - 2) * 0.022, (j - 0.5) * 0.026
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0085, location=(-0.03 + x * c - y * sn, -0.03 + x * sn + y * c, 0.0055))
+            bpy.context.object.scale = (1, 1, 0.55 if m.name.startswith("pil") else 0.15)
+            done(bpy.context.object, m, True)
+    mug = mat("mug", (0.82, 0.84, 0.8), 0.15, coat=1)
+    lathe([(0, 0), (0.03, 0), (0.034, 0.006), (0.035, 0.075), (0.032, 0.075), (0.031, 0.01), (0, 0.008)], mug, (0.055, 0.06, 0.001))
+    tube([(0.088, 0.055, 0.064), (0.108, 0.052, 0.062), (0.112, 0.051, 0.04), (0.103, 0.052, 0.02), (0.086, 0.055, 0.018)], 0.004, mug)
+    cyl((0.055, 0.06, 0.062), 0.0315, 0.001, mat("teh", (0.28, 0.07, 0.015), 0.04, coat=1))
+    body, tip = mat("termometer", (0.9, 0.92, 0.94), 0.25, coat=0.6), mat("ujung", (0.7, 0.7, 0.72), 0.2, metal=1)
+    tube([(-0.12, 0.075, 0.007), (-0.05, 0.095, 0.007), (0.0, 0.11, 0.007)], 0.006, body)
+    tube([(0.0, 0.11, 0.007), (0.025, 0.117, 0.007)], 0.0028, tip)
+    box((-0.075, 0.088, 0.0125), (0.03, 0.007, 0.002), mat("layar", (0.35, 0.45, 0.35), 0.2), (0, 0, 0.28), 0.0005)
+    cloth((-0.02, 0.24, 0.17), 0.5, 0.17, mat("handuk", (0.45, 0.6, 0.62), 1, 0.6, 160, vary=0.2), 3, 0.02)
+    camera((0.0, -0.50, 0.38), (0.0, -0.01, 0.02), 50, 3.5, (0.0, -0.01, 0.01))
+
+
+def pen(loc, rot):
+    m = mat("pulpen", (0.05, 0.12, 0.5), 0.25, coat=0.8)
+    o = cyl(loc, 0.0045, 0.12, m, rot)
+    d = Vector((0, 0, 1))
+    d.rotate(o.rotation_euler)
+    p = Vector(loc)
+    tube([p - d * 0.06, p - d * 0.066, p - d * 0.072, p - d * 0.076], 0.0022, mat("mata", (0.8, 0.7, 0.4), 0.2, metal=1))
+    cyl(p + d * 0.064, 0.0025, 0.012, mat("klik", (0.8, 0.8, 0.8), 0.2, metal=1), rot)
+
+
+def insert_buku():
+    table()
+    box((0, 0, 0.007), (0.172, 0.226, 0.013), mat("sampul", (0.25, 0.1, 0.35), 0.6, 0.2, 50), (0, 0, -0.08), 0.003)
+    textured(0.16, 0.21, "buku.png", (0, 0, 0.0145), (0, 0, -0.08), curl=0.004, rough=0.85)
+    wire = mat("spiral", (0.8, 0.8, 0.8), 0.2, metal=1)
+    for i in range(18):
+        x, y = -0.072 + i * 0.0085, 0.104
+        a = -0.08
+        X, Y = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+        tube([(X, Y - 0.006, 0.014), (X, Y - 0.004, 0.026), (X, Y + 0.009, 0.026), (X, Y + 0.011, 0.004)], 0.0011, wire)
+    pen((0.095, -0.02, 0.022), (math.pi / 2 - 0.05, 0, 0.35))
+    camera((0.0, -0.27, 0.42), (0.01, -0.03, 0.012), 46, 5)
+
+
+def studio_light():
+    world((0.8, 0.8, 0.85), 0.55)
+    scene.render.film_transparent = True
+    light((-0.5, -0.7, 0.8), (0, 0, 0), 14, 0.4, (1, 0.92, 0.82))
+
+
+def pegang_buku():
+    studio_light()
+    box((0, 0.01, 0), (0.15, 0.016, 0.21), mat("sampul", (0.25, 0.1, 0.35), 0.55, 0.25, 50, vary=0.15), bevel=0.004)
+    box((0, -0.0005, 0.045), (0.09, 0.004, 0.05), mat("label", (0.9, 0.85, 0.72), 0.8), bevel=0.001)
+    for z in (0.055, 0.045, 0.035):
+        box((0, -0.003, z), (0.06, 0.001, 0.0025), mat("tulis", (0.1, 0.15, 0.45), 0.8), bevel=0)
+    wire = mat("spiral", (0.8, 0.8, 0.8), 0.2, metal=1)
+    for i in range(16):
+        x = -0.066 + i * 0.0088
+        tube([(x, -0.004, 0.098), (x, -0.008, 0.109), (x, 0.012, 0.116), (x, 0.024, 0.1)], 0.0012, wire)
+    camera((0, -0.9, 0.05), (0, 0, 0), 100)
+
+
+def pegang_pulpen():
+    studio_light()
+    pen((0, 0, 0), (0, 0.35, 0))
+    camera((0, -0.9, 0), (0, 0, 0), 165)
+
+
+def pegang_hp():
+    studio_light()
+    box((0, 0, 0), (0.075, 0.009, 0.16), mat("bodi", (0.03, 0.04, 0.06), 0.25, coat=1), bevel=0.004)
+    box((-0.017, -0.0055, 0.053), (0.026, 0.004, 0.036), mat("modul", (0.02, 0.02, 0.025), 0.2, coat=1), bevel=0.002)
+    for z in (0.062, 0.045):
+        cyl((-0.017, -0.008, z), 0.0065, 0.003, mat("lensa", (0.02, 0.03, 0.07), 0.05, coat=1), (math.pi / 2, 0, 0), 0.0008)
+    camera((0, -0.9, 0.02), (0, 0, 0), 120)
+
+
+def pegang_sutil():
+    studio_light()
+    steel = mat("baja", (0.75, 0.75, 0.76), 0.25, 0.05, 60, metal=1)
+    cyl((0, 0, -0.06), 0.008, 0.16, wood("gagang", (0.35, 0.18, 0.08)))
+    cyl((0, 0, 0.05), 0.004, 0.1, steel)
+    box((0, 0, 0.13), (0.065, 0.004, 0.07), steel, bevel=0.001)
+    camera((0, -0.9, 0), (0, 0, 0), 85)
+
+
+SCENES = {f.__name__: f for f in (teras, kamar, dapur, insert_mi, insert_obat, insert_buku, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+SCENES[NAME]()
+held = NAME.startswith("pegang_")
+r = scene.render
+r.engine = "CYCLES"
+r.resolution_x, r.resolution_y = (700, 700) if held else (1188, 2112)
+r.resolution_percentage = int(sys.argv[5]) if len(sys.argv) > 5 else 100
+c = scene.cycles
+c.device, c.samples, c.use_denoising, c.denoiser, c.max_bounces = "CPU", SAMPLES, True, "OPENIMAGEDENOISE", 6
+c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03
+scene.view_settings.view_transform = "AgX"
+scene.view_settings.look = "AgX - Medium High Contrast"
+r.image_settings.file_format = "PNG"
+r.image_settings.color_mode = "RGBA" if held else "RGB"
+r.filepath = OUT
+bpy.ops.render.render(write_still=True)
+print("SELESAI", NAME)

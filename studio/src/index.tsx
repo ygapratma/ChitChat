@@ -1,6 +1,9 @@
 import { Composition, registerRoot } from "remotion";
 import { SafeZoneCheck } from "./SafeZoneCheck";
 import { VIDEO } from "./safe-zone";
+import { RigSheet } from "./RigSheet";
+import type { Look } from "./Puppet";
+import { Stage, type StageProps } from "./Stage";
 import { Episode, type EpisodeProps } from "./Episode";
 
 const empty: EpisodeProps = { draft: true, narrator: "", scenes: [], sprites: {}, highlight: [], sfx: {}, music: "" };
@@ -26,6 +29,17 @@ const Root = () => (
     height={VIDEO.height}
     defaultProps={{ background: null as string | null }}
   />
+  <Composition
+    id="Stage"
+    component={Stage}
+    durationInFrames={VIDEO.fps}
+    fps={VIDEO.fps}
+    width={VIDEO.width}
+    height={VIDEO.height}
+    defaultProps={{ duration: 1, note: "", narrator: "", looks: {}, shots: [], lines: [], sfx: [], music: "" } as StageProps}
+    calculateMetadata={({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.duration * VIDEO.fps)) })}
+  />
+  <Composition id="RigSheet" component={RigSheet} durationInFrames={3} fps={VIDEO.fps} width={1920} height={1330} defaultProps={{ looks: [] as Look[] }} />
   </>
 );
 
