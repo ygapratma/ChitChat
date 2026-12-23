@@ -6,7 +6,7 @@ test("frasa pendek dan tidak ada kata hilang", () => {
   const text = "satu dua tiga, empat lima enam tujuh delapan sembilan sepuluh.";
   const parts = phrases(text);
   assert.equal(parts.join(" "), text);
-  assert.ok(parts.every((p) => p.length <= 30 && p.split(" ").length <= 5));
+  assert.ok(parts.every((p) => p.length <= 26 && p.split(" ").length <= 4));
 });
 
 test("jadwal berurutan dan pas dengan durasi adegan", () => {

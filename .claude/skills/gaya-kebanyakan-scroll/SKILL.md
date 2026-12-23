@@ -83,7 +83,11 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 ## Audio
 - VO di depan, musik mengecil saat dialog, SFX jatuh tepat di aksi.
 - Target -14 sampai -16 LUFS, puncak di bawah -1 dBTP.
-- Suara karakter mengikuti `kunci-suara.json`. TTS lain hanya untuk draf dan harus diberi label.
+- **Suara tiap karakter wajib dari aset**: sampel `orchestrator/characters/suara/suara-<karakter>-v1.mp3` dan `kunci-suara.json`. Satu karakter satu suara di semua episode.
+- Dialog baru dibuat dengan meniru sampel itu: `orchestrator/scripts/vo.py <episode> characters/voices_clone.json clone` (Chatterbox, MIT, offline, mode Melayu `ms` karena tidak ada mode Indonesia). Bila pemilik mengirim rekaman asli per baris, rekaman itu yang dipakai.
+- Jangan memakai suara TTS generik, suara bawaan lain, atau meniru suara orang asli (termasuk klip meme).
+- Tiruan berstatus sementara sampai pemilik mendengar dan menyetujuinya.
+- Bila sampel tidak ada (sesi baru), minta ZIP seri; jangan mengganti dengan suara lain.
 
 ## Periksa sebelum mengirim
 - Lembar kontak tiap shot dibandingkan dengan sheet: ciri wajib terlihat, tidak ada wajah di luar safe zone.

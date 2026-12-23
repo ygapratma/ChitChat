@@ -3,7 +3,7 @@ import { SafeZoneCheck } from "./SafeZoneCheck";
 import { VIDEO } from "./safe-zone";
 import { Episode, type EpisodeProps } from "./Episode";
 
-const empty: EpisodeProps = { draft: true, narrator: "", scenes: [], room: "", sprites: {}, sfx: {}, music: "" };
+const empty: EpisodeProps = { draft: true, narrator: "", scenes: [], sprites: {}, highlight: [], sfx: {}, music: "" };
 
 const Root = () => (
   <>

@@ -1,110 +1,102 @@
-import { AbsoluteFill, Audio, Img, Sequence, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Img, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { InsertShot, type Insert } from "./inserts";
 import { LAYOUT } from "./layout";
-import { schedule, type Line } from "./timeline";
+import { breathe, camera, shotCuts, type CameraMove } from "./motion";
 import type { Box } from "./safe-zone";
+import { Back, Front, type Place } from "./sets";
+import { schedule, type Line } from "./timeline";
 
 export type Sprite = { file: string; width: number; height: number };
+export type Shot = { size: "lebar" | "medium" | "dekat" | "insert"; pose?: string; move: CameraMove; insert?: Insert; whip?: boolean };
 export type EpisodeScene = {
   id: string; start: number; end: number; location: string;
   visible: { name: string; expression: string }[];
-  lines: Line[]; on_screen_text: string[]; source_on_screen: string; sfx: string[];
+  lines: Line[]; source_on_screen: string; sfx: string[];
+  grade: "malam" | "lembur" | "terang" | "drama";
+  shots: Shot[];
 };
 export type EpisodeProps = {
   draft: boolean;
   narrator: string;
   scenes: EpisodeScene[];
-  room: string;
   sprites: Record<string, Sprite>;
+  highlight: string[];
   sfx: Record<string, string>;
   music: string;
   hook?: string;
-  whoosh?: string;
 };
 
-const box = (b: Box): React.CSSProperties => ({ position: "absolute", left: b.x, top: b.y, width: b.width, height: b.height });
 const FONT = "'DejaVu Sans', 'Liberation Sans', sans-serif";
+const box = (b: Box): React.CSSProperties => ({ position: "absolute", left: b.x, top: b.y, width: b.width, height: b.height });
+const GRADE = { malam: "#8d97d6", lembur: "#f0a878", terang: "#ffffff", drama: "#e8906a" };
+const leadOf = (index: number) => (index === 0 ? 0.4 : 0.1);
 
-// Titik wajah tokoh utama pada gambar kamar (piksel sumber 1152x2048).
-const ROOM = { width: 1152, height: 2048, faceX: 570, faceY: 1365 };
-
-const Room = ({ src, progress }: { src: string; progress: number }) => {
-  const k = 1.31 + 0.05 * progress;
+const Figure = ({ sprite, height, centerX, top, scaleY }: { sprite: Sprite; height: number; centerX: number; top: number; scaleY: number }) => {
+  const width = (sprite.width / sprite.height) * height;
   return (
-    <Img src={staticFile(src)} style={{
-      position: "absolute", width: ROOM.width * k, height: ROOM.height * k,
-      left: 510 - ROOM.faceX * k, top: 1050 - ROOM.faceY * k,
-    }} />
+    <>
+      <div style={{ position: "absolute", left: centerX - width * 0.4, top: top + height - 30, width: width * 0.8, height: 46, borderRadius: "50%", background: "rgba(40,20,10,.28)", filter: "blur(9px)" }} />
+      <Img src={staticFile(sprite.file)} style={{ position: "absolute", left: centerX - width / 2, top, width, height, transform: `scaleY(${scaleY})`, transformOrigin: "bottom center" }} />
+    </>
   );
 };
 
-const Office = ({ progress }: { progress: number }) => (
-  <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ transform: `scale(${1 + 0.04 * progress})` }}>
-    <rect width="1080" height="1920" fill="#dfe3f2" />
-    <polygon points="0,720 640,760 640,1500 0,1640" fill="#bfc6dd" />
-    <polygon points="640,760 1080,720 1080,1640 640,1500" fill="#aab3cf" />
-    <polygon points="0,1640 640,1500 1080,1640 1080,1920 0,1920" fill="#d8b48c" />
-    <rect x="90" y="830" width="230" height="260" fill="#8fc0d8" stroke="#8a6a4a" strokeWidth="16" />
-    <polygon points="660,1330 1080,1360 1080,1430 660,1395" fill="#a9774d" />
-    <rect x="700" y="1395" width="30" height="230" fill="#8a5f3c" />
-    <rect x="820" y="1220" width="170" height="120" fill="#3a3f4b" />
-  </svg>
-);
-
-// Siluet netral untuk pemeran tanpa sheet resmi: sengaja tidak meniru desain siapa pun.
-const Placeholder = ({ name }: { name: string }) => (
-  <div style={{ width: 330, textAlign: "center" }}>
-    <svg width={330} height={520} viewBox="0 0 330 520">
-      <circle cx="165" cy="130" r="115" fill="#6f7487" />
-      <polygon points="80,260 250,260 290,520 40,520" fill="#6f7487" />
+// Pemeran tanpa sheet resmi tetap siluet netral.
+const Silhouette = ({ name, centerX, scale, lift }: { name: string; centerX: number; scale: number; lift: number }) => (
+  <div style={{ position: "absolute", left: centerX - 150, top: 1420 - 620 * scale - lift, width: 300, transform: `scale(${scale})`, transformOrigin: "top center", textAlign: "center" }}>
+    <svg width={300} height={620} viewBox="0 0 300 620">
+      <ellipse cx="150" cy="600" rx="120" ry="18" fill="rgba(40,20,10,.25)" />
+      <circle cx="150" cy="150" r="125" fill="#6f7487" />
+      <polygon points="75,290 225,290 262,590 38,590" fill="#6f7487" />
     </svg>
-    <div style={{ font: `700 34px ${FONT}`, color: "#fff", background: "#3d4154", padding: "10px 0", borderRadius: 14, marginTop: -90, position: "relative" }}>
-      {name}
-      <div style={{ fontSize: 22, fontWeight: 400 }}>sheet belum ada</div>
-    </div>
+    <div style={{ position: "absolute", left: 30, right: 30, top: 440, font: `700 30px ${FONT}`, color: "#fff", background: "#3d4154", borderRadius: 12, padding: "8px 0" }}>{name}</div>
   </div>
 );
 
-const Character = ({ sprite, height }: { sprite: Sprite; height: number }) => (
-  <Img src={staticFile(sprite.file)} style={{ height, width: (sprite.width / sprite.height) * height }} />
-);
-
-const COLORS = ["#ffd84d", "#ff7a90", "#6fe0b7", "#8fb8ff"];
-const leadOf = (index: number) => (index === 0 ? 0.7 : 0.1);
-
-// Stiker chat melayang: hanya hiasan, boleh keluar safe zone.
-const Stickers = ({ frame, seed }: { frame: number; seed: string }) => (
-  <>
-    {Array.from({ length: 7 }, (_, i) => {
-      const x = i % 2 ? 900 + random(`${seed}x${i}`) * 100 : random(`${seed}x${i}`) * 90;
-      const y = 1900 - ((frame * (4 + random(`${seed}s${i}`) * 4) + random(`${seed}y${i}`) * 1900) % 1900);
-      return (
-        <div key={i} style={{ position: "absolute", left: x, top: y, width: 90, height: 66, borderRadius: 22,
-          background: COLORS[i % COLORS.length], transform: `rotate(${Math.sin(frame / 7 + i) * 14}deg)`,
-          font: `900 34px ${FONT}`, color: "#1d2033", display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {["?!", "free", "...", "wkwk"][i % 4]}
-        </div>
-      );
-    })}
-  </>
-);
-
-const Burst = ({ age }: { age: number }) => {
+const ShotView = ({ scene, shot, props, from, length, speaker }: { scene: EpisodeScene; shot: Shot; props: EpisodeProps; from: number; length: number; speaker?: string }) => {
+  const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const pop = spring({ frame: age, fps, config: { damping: 8, stiffness: 220 } });
+  const local = frame - from;
+  const t = local / length;
+  const cam = camera(shot.move, t);
+  const place: Place = scene.location.startsWith("kamar") ? "kamar" : "kantor";
+  const hero = scene.visible.find((v) => v.name === props.narrator);
+  const others = scene.visible.filter((v) => v.name !== props.narrator);
+  const sprite = props.sprites[shot.pose ?? hero?.expression ?? "datar"];
+  const seconds = frame / fps;
+  const alive = breathe(seconds) * (1 + (speaker === props.narrator ? 0.006 * Math.sin(seconds * 9) : 0));
+  const whip = shot.whip ? (1 - spring({ frame: local, fps, config: { damping: 18, stiffness: 160 } })) : 0;
+  const close = shot.size === "dekat";
+  const bust = sprite && sprite.height < sprite.width * 1.8;
+
   return (
-    <>
-      <svg width={1080} height={800} style={{ position: "absolute", opacity: Math.max(0, 0.7 - age / 40), maskImage: "linear-gradient(#000 70%, transparent)" }}>
-        {Array.from({ length: 18 }, (_, i) => (
-          <polygon key={i} points="0,-14 900,-60 900,60 0,14" fill={COLORS[i % COLORS.length]} transform={`translate(510 470) rotate(${i * 20 + age * 2})`} />
-        ))}
-      </svg>
-      <div style={{ ...box(LAYOUT.subtitle), display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ font: `900 104px ${FONT}`, color: "#ffd84d", WebkitTextStroke: "18px #1d2033", paintOrder: "stroke fill",
-          transform: `scale(${0.3 + 0.7 * Math.min(pop, 1.08)}) rotate(${-6 + Math.sin(age * 1.4) * 3}deg)`, whiteSpace: "nowrap" }}>
-          FREEKITIEW!
-        </div>
-      </div>
-    </>
+    <AbsoluteFill style={{ transform: `translateX(${whip * 700}px)`, filter: whip > 0.05 ? `blur(${whip * 18}px)` : undefined }}>
+      {/* latar bergerak lebih sedikit daripada karakter (parallax) */}
+      <AbsoluteFill style={{ transform: `translate(${cam.x * 0.4}px, ${cam.y * 0.4}px) scale(${(1 + (cam.scale - 1) * 0.5) * (close ? 1.5 : shot.size === "medium" ? 1.22 : 1)})`,
+        transformOrigin: "510px 900px", filter: close || shot.size === "insert" ? "blur(9px)" : undefined }}>
+        <Back place={place} frame={frame} />
+        <AbsoluteFill style={{ background: GRADE[scene.grade], mixBlendMode: "multiply", opacity: 0.55 }} />
+      </AbsoluteFill>
+      <AbsoluteFill style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }}>
+        {shot.size === "insert" && shot.insert ? <InsertShot insert={shot.insert} /> : null}
+        {shot.size === "lebar" && sprite ? (
+          <>
+            <Figure sprite={sprite} height={bust ? 520 : 740} centerX={others.length ? 290 : 510} top={bust ? 800 : 690} scaleY={alive} />
+            {others.map((o, i) => (
+              <Silhouette key={o.name} name={o.name} scale={others.length > 1 ? 0.8 : 1} centerX={others.length > 1 ? 580 + i * 250 : 700}
+                lift={speaker === o.name ? 10 + 8 * Math.sin(seconds * 9) : 0} />
+            ))}
+          </>
+        ) : null}
+        {shot.size === "medium" && sprite ? <Figure sprite={sprite} height={bust ? 960 : 1380} centerX={510} top={bust ? 420 : 430} scaleY={alive} /> : null}
+        {close && sprite ? <Figure sprite={sprite} height={bust ? 1220 : 2300} centerX={510} top={bust ? 300 : 300} scaleY={alive} /> : null}
+        {close && sprite && bust ? (
+          <div style={{ position: "absolute", left: -80, right: -80, top: 1470, bottom: -80, borderTop: "22px solid #7a4e32",
+            background: place === "kamar" ? "#6f86a8" : "#a9774d" }} />
+        ) : null}
+      </AbsoluteFill>
+      {shot.size === "lebar" ? <AbsoluteFill style={{ transform: `translateX(${cam.x * 1.8}px)` }}><Front place={place} /></AbsoluteFill> : null}
+    </AbsoluteFill>
   );
 };
 
@@ -112,76 +104,39 @@ const Scene = ({ scene, index, props }: { scene: EpisodeScene; index: number; pr
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const duration = scene.end - scene.start;
-  const progress = frame / (duration * fps);
   const time = frame / fps;
   const list = schedule(scene.lines, duration, leadOf(index));
   const phrase = list.find((p) => time >= p.from && time < p.to);
   const lineStart = (i: number) => list.find((p) => p.line === i)?.from ?? 0;
-  const shoutTimes = scene.lines.flatMap((l, i) => (l.shouts ?? []).map((t) => lineStart(i) + t));
-  if (index === 0 && props.hook) shoutTimes.unshift(0);
-  const shout = shoutTimes.find((t) => time >= t && time < t + 0.95);
-  const shoutAge = shout === undefined ? undefined : frame - Math.round(shout * fps);
 
-  const hero = scene.visible.find((v) => v.name === props.narrator);
-  const others = scene.visible.filter((v) => v.name !== props.narrator);
-  const atHome = scene.location.startsWith("kamar");
-  const sprite = hero ? props.sprites[hero.expression] : undefined;
-  const useRoomArt = atHome && hero?.expression === "datar";
-
-  const enter = spring({ frame, fps, config: { damping: 11 } });
-  const punch = phrase ? spring({ frame: frame - Math.round(lineStart(phrase.line) * fps), fps, config: { damping: 14, stiffness: 180 } }) : 0;
-  const tight = phrase ? phrase.line % 2 === 1 : false;
-  const zoom = 1 + (tight ? 0.09 : 0.02) * punch + 0.03 * progress;
-  const shake = shoutAge !== undefined && shoutAge < 14 ? Math.sin(shoutAge * 2.7) * (14 - shoutAge) * 1.6 : 0;
-  const talking = (name: string) => phrase?.speaker === name;
-  const bob = (name: string) => (talking(name) ? -Math.abs(Math.sin(frame / 2.6)) * 26 : Math.sin(frame / 14) * 5);
-  const textPop = phrase ? spring({ frame: frame - Math.round(phrase.from * fps), fps, config: { damping: 10, stiffness: 240 } }) : 0;
+  // Hard cut di batas frasa; daftar shot episode dipakai berurutan.
+  const cuts = [0, ...shotCuts(list.map((p) => p.from), duration), duration];
+  const current = Math.max(0, cuts.findIndex((c, i) => time >= c && time < (cuts[i + 1] ?? Infinity)));
+  const shot = scene.shots[Math.min(current, scene.shots.length - 1)];
+  const from = Math.round(cuts[current] * fps);
+  const length = Math.max(1, Math.round((cuts[current + 1] - cuts[current]) * fps));
+  const marked = phrase && props.highlight.some((h) => phrase.text.toLowerCase().includes(h.toLowerCase()));
 
   return (
-    <AbsoluteFill style={{ overflow: "hidden", backgroundColor: "#dfe3f2" }}>
-      <AbsoluteFill style={{ transform: `translateX(${shake + (1 - enter) * (index % 2 ? 260 : -260)}px) scale(${zoom})`, transformOrigin: "510px 1050px" }}>
-        {useRoomArt ? <Room src={props.room} progress={progress} /> : <Office progress={progress} />}
-        <div style={{ position: "absolute", left: 120, right: 180, top: useRoomArt ? 730 : 760, display: "flex",
-          justifyContent: useRoomArt ? "flex-start" : "center", whiteSpace: "nowrap", alignItems: "flex-end", gap: 30,
-          transform: `scale(${scene.visible.length > 2 ? 0.8 : 1})`, transformOrigin: "top center" }}>
-          {!useRoomArt && sprite ? (
-            <div style={{ transform: `translateY(${bob(props.narrator)}px)` }}>
-              <Character sprite={sprite} height={sprite.height > sprite.width * 1.8 ? 720 : 500} />
-            </div>
+    <AbsoluteFill style={{ overflow: "hidden", backgroundColor: "#1d2033" }}>
+      <ShotView scene={scene} shot={shot} props={props} from={from} length={length} speaker={phrase?.speaker} />
+      {/* warna karakter terkunci: di atas seluruh frame hanya vinyet tipis */}
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse 85% 70% at 50% 45%, transparent 55%, rgba(10,8,25,.45))" }} />
+      {phrase ? (
+        <div style={{ ...box(LAYOUT.subtitle), display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
+          {phrase.speaker !== props.narrator ? (
+            <div style={{ font: `900 26px ${FONT}`, color: "#1d2033", background: "#ffffffe6", borderRadius: 20, padding: "2px 16px", marginBottom: 10 }}>{phrase.speaker}</div>
           ) : null}
-          {others.map((o) => (
-            <div key={o.name} style={{ transformOrigin: useRoomArt ? "top left" : "bottom center",
-              transform: `translateY(${bob(o.name)}px) scale(${(useRoomArt ? 0.62 : 0.9) * (talking(o.name) ? 1.12 : 1)})`,
-              filter: talking(o.name) ? "drop-shadow(0 0 18px #ffd84d) brightness(1.15)" : "none" }}>
-              <Placeholder name={o.name} />
-            </div>
-          ))}
+          <div style={{ font: `900 54px/1.18 ${FONT}`, color: marked ? "#ffd84d" : "#fff", WebkitTextStroke: "10px #14151f", paintOrder: "stroke fill", maxWidth: 700 }}>{phrase.text}</div>
         </div>
-      </AbsoluteFill>
-      <Stickers frame={frame} seed={scene.id} />
-      {shoutAge !== undefined ? <Burst age={shoutAge} /> : (
-        <div style={{ ...box(LAYOUT.subtitle), display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
-          {scene.on_screen_text.map((t) => (
-            <div key={t} style={{ font: `900 46px ${FONT}`, color: "#2b2f45", background: "#ffd84d", padding: "6px 22px", borderRadius: 12,
-              marginBottom: 18, transform: `rotate(-2deg) scale(${0.96 + 0.04 * Math.sin(frame / 5)})` }}>{t}</div>
-          ))}
-          {phrase ? (
-            <div style={{ transform: `scale(${0.7 + 0.3 * Math.min(textPop, 1.05)})` }}>
-              <div style={{ display: "inline-block", font: `900 30px ${FONT}`, color: "#1d2033", background: "#fff", borderRadius: 30, padding: "4px 20px", marginBottom: 10 }}>{phrase.speaker}</div>
-              <div style={{ font: `900 62px/1.15 ${FONT}`, color: phrase.speaker === props.narrator ? "#fff" : "#ffe680", WebkitTextStroke: "12px #1d2033", paintOrder: "stroke fill" }}>{phrase.text}</div>
-            </div>
-          ) : null}
-        </div>
-      )}
+      ) : null}
       {scene.source_on_screen ? (
-        <div style={{ ...box(LAYOUT.source), font: `700 27px ${FONT}`, color: "#1d2033", background: "#ffffffee", borderRadius: 16,
-          display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 16px", boxSizing: "border-box",
-          transform: `translateY(${(1 - enter) * 40}px)` }}>
+        <div style={{ ...box(LAYOUT.source), font: `700 24px ${FONT}`, color: "#1d2033", background: "#ffffffdd", borderRadius: 14,
+          display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 16px", boxSizing: "border-box" }}>
           Sumber: {scene.source_on_screen}
         </div>
       ) : null}
       {index === 0 && props.hook ? <Audio src={staticFile(props.hook)} /> : null}
-      {index > 0 && props.whoosh ? <Audio src={staticFile(props.whoosh)} volume={0.5} /> : null}
       {scene.sfx.map((name, i) => props.sfx[name] ? (
         <Sequence key={name} from={Math.round((i * duration * fps) / scene.sfx.length)}><Audio src={staticFile(props.sfx[name])} volume={0.45} /></Sequence>
       ) : null)}
@@ -204,9 +159,9 @@ export const Episode = (props: EpisodeProps) => {
           <Scene scene={scene} index={index} props={props} />
         </Sequence>
       ))}
-      <Audio src={staticFile(props.music)} volume={(f) => (hasVo && speech.some(([a, b]) => f >= a - 4 && f <= b + 4) ? 0.12 : 0.4)} />
-      <div style={{ ...box(LAYOUT.label), font: `700 24px ${FONT}`, color: "#1d2033", textAlign: "right" }}>
-        <span style={{ background: "#ffffffdd", padding: "4px 12px", borderRadius: 8 }}>
+      <Audio src={staticFile(props.music)} volume={(f) => (hasVo && speech.some(([a, b]) => f >= a - 4 && f <= b + 4) ? 0.1 : 0.3)} />
+      <div style={{ ...box(LAYOUT.label), font: `700 22px ${FONT}`, textAlign: "right", color: "#fff" }}>
+        <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>
           {props.draft ? "DRAF · suara sementara · " : ""}Animasi dibuat dengan AI
         </span>
       </div>

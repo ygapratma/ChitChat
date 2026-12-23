@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cutout, effect, loudness, music, probe } from "./media.ts";
-import { Cast, Script, Sprites } from "./schema.ts";
+import { Cast, Script, ShotList, Sprites } from "./schema.ts";
 import type { Orchestrator } from "./pipeline.ts";
 
 const sha = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -11,7 +11,7 @@ const json = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T
 const save = (path: string, data: unknown) => writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
 
 type Asset = { file: string; sha256: string; source: string; license: string };
-type Manifest = { script_sha256: string; assets: Asset[]; missing: string[]; props: Record<string, unknown> };
+type Manifest = { script_sha256: string; shots_sha256: string; assets: Asset[]; missing: string[]; props: Record<string, unknown> };
 
 function load(orch: Orchestrator, episode: string) {
   if (!orch.storyboardApproved(episode)) throw new Error("storyboard belum disetujui, atau naskah/dossier berubah sesudahnya");
@@ -35,8 +35,15 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
   const sprites = Sprites.parse(json(join(characters, "sprites.json")));
   const own = "milik pemilik seri";
 
-  copyFileSync(join(characters, sprites.room), join(out, "room.webp"));
-  add("room.webp", sprites.room, own);
+  const shotList = ShotList.parse(json(join(dir, "shots.json")));
+  for (const scene of script.scenes) {
+    const entry = shotList.scenes[scene.id];
+    if (!entry) throw new Error(`shots.json: adegan ${scene.id} belum punya daftar shot`);
+    for (const shot of entry.shots) {
+      if (shot.pose && !sprites.poses[shot.pose]) throw new Error(`shots.json: pose ${shot.pose} tidak ada di sheet`);
+      if (shot.size === "insert" && !shot.insert) throw new Error(`shots.json: shot insert ${scene.id} tanpa isi`);
+    }
+  }
   const spriteProps: Record<string, object> = {};
   for (const [expression, box] of Object.entries(sprites.poses)) {
     const file = `gion-${expression}.png`;
@@ -51,8 +58,6 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
     sfx[name] = file;
     add(file, "disintesis oleh orchestrator", "karya sendiri");
   }
-  effect(join(out, "whoosh.wav"), "whoosh");
-  add("whoosh.wav", "disintesis oleh orchestrator", "karya sendiri");
   music(join(out, "music.wav"), script.duration_s);
   add("music.wav", "disintesis oleh orchestrator", "karya sendiri");
 
@@ -66,6 +71,7 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
   if (hook) add(hook, vo?.source ?? "pemilik", vo?.license ?? "milik pemilik seri");
   const scenes = script.scenes.map((scene) => ({
     ...scene,
+    ...shotList.scenes[scene.id],
     lines: scene.lines.map((line, i) => {
       const file = `vo/${scene.id}-${i + 1}.mp3`;
       if (!existsSync(join(out, file))) {
@@ -78,8 +84,8 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
   }));
 
   const manifest: Manifest = {
-    script_sha256: sha(join(dir, "script.json")), assets: list, missing,
-    props: { narrator: cast.narrator, scenes, room: "room.webp", sprites: spriteProps, sfx, music: "music.wav", hook, whoosh: "whoosh.wav" },
+    script_sha256: sha(join(dir, "script.json")), shots_sha256: sha(join(dir, "shots.json")), assets: list, missing,
+    props: { narrator: cast.narrator, scenes, sprites: spriteProps, highlight: shotList.highlight, sfx, music: "music.wav", hook },
   };
   save(join(dir, "assets.json"), manifest);
   orch.record(episode, "assets", { missing: missing.length }, missing.length ? undefined : "assets_ready");
@@ -90,6 +96,7 @@ function manifestFor(dir: string): Manifest {
   if (!existsSync(join(dir, "assets.json"))) throw new Error("jalankan `orch assets` dulu");
   const manifest = json<Manifest>(join(dir, "assets.json"));
   if (manifest.script_sha256 !== sha(join(dir, "script.json"))) throw new Error("naskah berubah; jalankan `orch assets` lagi");
+  if (manifest.shots_sha256 !== sha(join(dir, "shots.json"))) throw new Error("daftar shot berubah; jalankan `orch assets` lagi");
   for (const a of manifest.assets) {
     if (sha(join(dir, "assets", a.file)) !== a.sha256) throw new Error(`aset berubah: ${a.file}`);
   }

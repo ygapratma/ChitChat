@@ -108,8 +108,22 @@ export const Config = z.strictObject({
 });
 
 const Box = z.strictObject({ x: z.int().min(0), y: z.int().min(0), width: z.int().positive(), height: z.int().positive() });
-export const Sprites = z.strictObject({ sheet: text, room: text, poses: z.record(z.string(), Box) });
+export const Sprites = z.strictObject({ sheet: text, poses: z.record(z.string(), Box) });
 
+const Move = z.enum(["push-in", "pull-out", "pan-kiri", "pan-kanan", "tilt-naik", "tilt-turun"]);
+export const ShotList = z.strictObject({
+  highlight: z.array(text),
+  scenes: z.record(z.string(), z.strictObject({
+    grade: z.enum(["malam", "lembur", "terang", "drama"]),
+    shots: z.array(z.strictObject({
+      size: z.enum(["lebar", "medium", "dekat", "insert"]),
+      pose: text.optional(),
+      move: Move,
+      whip: z.boolean().optional(),
+      insert: z.strictObject({ type: z.enum(["chat", "jadwal", "kartu", "kata"]), title: z.string(), lines: z.array(text).min(1) }).optional(),
+    })).min(1),
+  })),
+});
 export type Topic = z.infer<typeof Topic>;
 export type Dossier = z.infer<typeof Dossier>;
 export type Script = z.infer<typeof Script>;

@@ -1,15 +1,15 @@
 export type Line = { speaker: string; text: string; vo?: string; voSeconds?: number; shouts?: number[] };
 export type Phrase = { speaker: string; text: string; from: number; to: number; line: number };
 
-/** Potong dialog jadi frasa pendek: di tanda baca, maksimal 5 kata / 30 karakter. */
+/** Potong dialog jadi frasa pendek: di tanda baca, maksimal 4 kata / 26 karakter. */
 export function phrases(text: string): string[] {
   const out: string[] = [];
   let current: string[] = [];
   const flush = () => { if (current.length) out.push(current.join(" ")); current = []; };
   for (const word of text.split(/\s+/).filter(Boolean)) {
-    if (current.length && [...current, word].join(" ").length > 30) flush();
+    if (current.length && [...current, word].join(" ").length > 26) flush();
     current.push(word);
-    if (/[.?!,:]$/.test(word) || current.length === 5) flush();
+    if (/[.?!,:]$/.test(word) || current.length === 4) flush();
   }
   flush();
   return out;
