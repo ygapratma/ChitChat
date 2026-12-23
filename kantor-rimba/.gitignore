@@ -1,0 +1,16 @@
+node_modules
+dist
+.DS_Store
+.env
+
+# Ignore the output video from Git but not videos you import into src/.
+out
+
+# Repo ini publik: bahan pribadi seri tidak di-commit sebelum pemilik setuju.
+docs/
+aset/
+public/
+
+# Salinan skill pihak ketiga; versinya tercatat di skills-lock.json.
+.agents/
+.claude/
