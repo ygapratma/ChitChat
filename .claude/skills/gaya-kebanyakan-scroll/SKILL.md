@@ -1,6 +1,6 @@
 ---
 name: gaya-kebanyakan-scroll
-description: Gaya editing seri animasi vertikal "Kebanyakan Scroll" (latar, cahaya, angle kamera, gerak halus, transisi, efek, subtitle, audio) dan alur produksi episodenya. Pakai setiap kali membuat storyboard, adegan Remotion, render, atau QA episode seri ini.
+description: Panduan lengkap seri animasi vertikal "Kebanyakan Scroll" - pola cerita yang lucu dan kena, naskah, karakter, gaya editing, suara karakter yang jernih, dan alur produksi. Pakai setiap kali mencari ide cerita, menulis naskah atau storyboard, membuat suara, adegan Remotion, render, atau QA episode seri ini.
 ---
 
 # Gaya Kebanyakan Scroll
@@ -22,6 +22,12 @@ Bila berkas itu tidak ada (sesi baru), minta ZIP seri dari pemilik; jangan meneb
 - Maksimal 3 karakter per adegan.
 - Pose, ekspresi, atau model 3D baru diturunkan dari sheet, lalu disetujui pemilik sebelum dipakai.
 - Frame yang melanggar ciri di atas dibuat ulang, bukan diloloskan.
+
+## Cerita dulu
+Baca `references/pola-cerita.md` sebelum menulis ide atau naskah. Intinya:
+- Cerita dekat dengan hidup penonton, lucu, dan tetap ada rasanya. Berita dan meme hanya bumbu.
+- Satu ide, satu masalah, kejadian spesifik, dan penutup yang memanggil lagi pembuka.
+- Ajukan naskah lengkap ke pemilik. Jangan membuat suara atau gambar sebelum disetujui.
 
 ## Alur episode
 1. `orch new` -> `topic.json` -> pemilik menyetujui topik.
@@ -82,7 +88,11 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 
 ## Audio
 - VO di depan, musik mengecil saat dialog, SFX jatuh tepat di aksi.
-- Target -14 sampai -16 LUFS, puncak di bawah -1 dBTP.
+- Target -14 sampai -16 LUFS, puncak di bawah -1 dBTP (ketiga video contoh sekitar -14).
+- Suara harus jelas di speaker HP. `vo.py` mode clone sudah: membuat tiap baris utuh, mencoba 8 kali, membuang yang pecah atau nadanya melenceng, lalu menyamakan keras dan mengangkat kejernihan.
+- Jangan memotong kalimat lalu menyambungnya, mengubah nada, atau mempercepat lebih dari 10%. Bila tidak muat, pendekkan naskah.
+- Periksa `vo/source.json`: `cocok` di bawah 0,85, `selisih_nada` di atas 3, atau `pecah` di atas 2 berarti baris itu diulang. Laporkan baris terburuk, bukan rata-rata.
+- Kirim contoh suara tiap karakter ke pemilik sebelum membuat seluruh dialog. Claude tidak bisa mendengar.
 - **Suara tiap karakter wajib dari aset**: sampel `orchestrator/characters/suara/suara-<karakter>-v1.mp3` dan `kunci-suara.json`. Satu karakter satu suara di semua episode.
 - Dialog baru dibuat dengan meniru sampel itu: `orchestrator/scripts/vo.py <episode> characters/voices_clone.json clone` (Chatterbox, MIT, offline, mode Melayu `ms` karena tidak ada mode Indonesia). Bila pemilik mengirim rekaman asli per baris, rekaman itu yang dipakai.
 - Jangan memakai suara TTS generik, suara bawaan lain, atau meniru suara orang asli (termasuk klip meme).
