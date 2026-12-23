@@ -1,74 +1,51 @@
-import { AbsoluteFill, Audio, Easing, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { LAYOUT } from "./layout";
-import { camera, type CameraMove } from "./motion";
-import { Puppet, type Look, type Prop } from "./Puppet";
-import { blink, face, mix, type Body } from "./rig";
+import { camera, easeInOut, type CameraMove } from "./motion";
+import { simulate, type Key, type State } from "./life";
+import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
-/** Pose pada satu waktu (detik dari awal video). Nilai yang tidak ditulis ikut pose sebelumnya. */
-export type Key = Partial<Body> & { t: number; mood?: string; look?: [number, number] };
 export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number };
 export type StageShot = {
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
-  move: CameraMove; actors: Actor[];
+  move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
 };
-export type StageLine = { speaker: string; vo: string; start: number; env: number[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
+export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
 export type StageProps = {
   duration: number; note: string; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
 };
 
 const FONT = "'DejaVu Sans', 'Liberation Sans', sans-serif";
-const REST: Body = { left: [112, 930], right: [488, 930], turn: 0, tilt: 0, nod: 0, lean: 0 };
-const MOVE = 0.34;
-const swing = Easing.bezier(0.3, 0, 0.15, 1.18);
+
+const tracks = new Map<string, State[]>();
+/** Gerak dihitung sekali untuk seluruh video, jadi tetap menyambung saat kamera berpindah. */
+const trackOf = (actor: Actor, props: StageProps, fps: number): State[] => {
+  const id = JSON.stringify([actor.name, actor.keys]);
+  let track = tracks.get(id);
+  if (!track) {
+    const own = props.lines.filter((l) => l.speaker === actor.name);
+    const voice = (t: number) => { const l = own.find((o) => t >= o.start && t < o.start + o.env.length / fps); return l ? l.env[Math.floor((t - l.start) * fps)] ?? 0 : 0; };
+    track = simulate(actor.keys, props.duration + 0.1, fps, props.looks[actor.name].seed, voice);
+    tracks.set(id, track);
+  }
+  return track;
+};
 
 const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
   const look = props.looks[actor.name];
-  let body = { ...REST };
-  let feel = face("datar");
-  let bodyGoal = body;
-  let feelGoal = feel;
-  for (const key of actor.keys) {
-    if (key.t > t) break;
-    const { t: at, mood, look: gaze, ...part } = key;
-    body = mix(body, bodyGoal, 1);
-    feel = mix(feel, feelGoal, 1);
-    bodyGoal = { ...bodyGoal, ...part };
-    feelGoal = mood ? face(mood) : feelGoal;
-    if (gaze) feelGoal = { ...feelGoal, lookX: gaze[0], lookY: gaze[1] };
-    const p = Math.min(1, (t - at) / MOVE);
-    // mata dan alis lebih dulu, badan menyusul
-    feel = mix(feel, feelGoal, Math.min(1, Easing.out(Easing.cubic)(Math.min(1, p * 1.6))));
-    body = mix(body, bodyGoal, swing(p));
-  }
-  const line = props.lines.find((l) => l.speaker === actor.name && t >= l.start && t < l.start + l.env.length / fps);
-  const voice = line ? line.env[Math.floor((t - line.start) * fps)] ?? 0 : 0;
-  const talking = line ? 1 : 0;
-  const seed = look.seed;
-  const drift = (speed: number, k: number) => Math.sin(t * speed + seed * k);
-  feel = {
-    ...feel,
-    open: feel.open * blink(t, seed),
-    mouth: talking ? voice : feel.mouth,
-    browY: feel.browY - voice * 7,
-    lookX: feel.lookX + (drift(0.9, 5) > 0.75 ? 0.14 : 0),
-  };
-  body = {
-    left: [body.left[0] + drift(1.5, 2) * 4, body.left[1] + drift(1.9, 3) * 4 - talking * voice * 12],
-    right: [body.right[0] + drift(1.4, 4) * 4, body.right[1] + drift(1.7, 6) * 4 - talking * voice * 16],
-    turn: body.turn + drift(0.8, 1) * 0.07,
-    tilt: body.tilt + drift(1.1, 7) * 0.7 + talking * Math.sin(t * 5.2) * 1.1,
-    nod: body.nod + voice * 0.45,
-    lean: body.lean + drift(0.9, 9) * 0.35,
-  };
+  const track = trackOf(actor, props, fps);
+  const state = track[Math.min(frame, track.length - 1)];
+  const line = props.lines.find((l) => l.speaker === actor.name && t >= l.start - 0.07 && t < l.start + l.env.length / fps);
+  const lips = line?.lips?.[Math.max(0, Math.min(line.lips.length - 1, Math.round((t - line.start) * fps) + 2))];
   const width = (actor.height * 600) / 1400;
+  const x = actor.x + (state.pose.x * width) / 600;
   return (
-    <div style={{ position: "absolute", left: actor.x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
+    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
       <div style={{ position: "absolute", left: "4%", top: "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
-      <Puppet look={look} face={feel} body={body} breath={(Math.sin(t * 2.1 + seed) + 1) / 2} props={actor.props} frame={frame} />
+      <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 2.1 + look.seed) + 1) / 2} props={actor.props} frame={frame} />
     </div>
   );
 };
@@ -80,7 +57,16 @@ const Plate = ({ file, zoom, at, blur }: { file: string; zoom: number; at: [numb
 const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const cam = camera(shot.move, (frame / fps - shot.start) / (shot.end - shot.start));
+  const t = frame / fps;
+  const p = (t - shot.start) / (shot.end - shot.start);
+  const e = easeInOut(p);
+  const base = shot.path ? { scale: 0, x: 0, y: 0 } : camera(shot.move, p);
+  if (shot.path) {
+    const [a, b] = [shot.path.from, shot.path.to];
+    [base.scale, base.x, base.y] = [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * e);
+  }
+  const hand = (k: number) => Math.sin(t * 1.3 + k) * 0.6 + Math.sin(t * 2.9 + k * 2.1) * 0.25;
+  const cam = { scale: base.scale + 0.006, x: base.x + hand(1) * 4, y: base.y + hand(5) * 3 };
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#1b1714" }}>
       <AbsoluteFill style={{ transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` }}>

@@ -39,7 +39,7 @@ const Root = () => (
     defaultProps={{ duration: 1, note: "", narrator: "", looks: {}, shots: [], lines: [], sfx: [], music: "" } as StageProps}
     calculateMetadata={({ props }) => ({ durationInFrames: Math.max(1, Math.round(props.duration * VIDEO.fps)) })}
   />
-  <Composition id="RigSheet" component={RigSheet} durationInFrames={3} fps={VIDEO.fps} width={1920} height={1330} defaultProps={{ looks: [] as Look[] }} />
+  <Composition id="RigSheet" component={RigSheet} durationInFrames={3} fps={VIDEO.fps} width={1920} height={1360} defaultProps={{ looks: [] as Look[] }} />
   </>
 );
 

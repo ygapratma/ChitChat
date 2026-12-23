@@ -115,9 +115,22 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 
 ## Boneka 2D dan benda realistis (arah pemilik)
 - Karakter: boneka 2D bersendi (`studio/src/Puppet.tsx`, `rig.ts`), rupa dari `orchestrator/characters/rig/` (privat). Rupa mengikuti sheet; rupa baru butuh persetujuan pemilik.
-- Setiap baris dialog punya ekspresi (`MOODS`) dan gerak tangan sendiri. Pendengar juga bereaksi. Mata dan alis bergerak lebih dulu, badan menyusul.
-- Mulut mengikuti keras-lembut VO; kedip dan napas otomatis. Jarak antar-pose minimal 0,34 detik.
 - Benda dan ruangan: realistis, dirender Blender lewat `orchestrator/scripts/benda3d.py`. Merek selalu karangan.
 - Warna suasana hanya mengenai latar, supaya warna karakter tetap terkunci.
 - Adegan disusun di komposisi `Stage`; periksa rupa dengan komposisi `RigSheet`.
 - Cerita harus masuk akal: jelaskan dari mana tokoh tahu sesuatu, dan pakai kalimat yang benar-benar diucapkan orang di rumah.
+
+## Animasi karakter (wajib, supaya tidak kaku)
+Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
+- Tidak ada bagian yang bergerak serempak. Urutan: mata, alis, kepala, badan, tangan, jari; rambut, tas, dan ujung baju menyusul sendiri. Jangan mengganti jeda ini dengan satu easing untuk semua.
+- Gerak besar punya ancang-ancang, puncak, sedikit lewat, lalu tenang. Jangan menghentikan pose di tengah.
+- Satu kalimat 2-4 pose: persiapan, tekanan di kata kunci, lepas. Pose jatuh di kata, bukan di awal baris. Beri jeda diam sebelum reaksi emosional.
+- Pendengar selalu bereaksi. Lawan bicara saling menatap: `turn` dan `look` ke arah orangnya.
+- Tangan harus bermakna (`HANDS`: rileks, buka, tunjuk, kepal, pegang, tiga) dan tidak menutupi mata, mulut, atau subtitle.
+- Bahu bercerita: naik saat tegang atau bertanya, turun saat menyerah.
+- Mulut dari huruf dan waktu kata (`orchestrator/scripts/mulut.py`), bukan dari keras suara saja.
+- Berpindah tempat harus melangkah (`x` + `walk`), kaki menapak bergantian, dengan bunyi langkah.
+- Kamera: pakai `path` dengan arah berbeda-beda; jangan push-in terus-menerus.
+- Periksa frame berurutan (6-10 per detik) di momen paling cepat, bukan hanya satu gambar per shot.
+- Sebelum episode penuh: uji satu adegan sekitar 10 detik dan minta persetujuan pemilik.
+- Untuk film baru, buka juga skill `cinetic-studio` (ritme dan waktu); aturan karakter seri tetap menang.

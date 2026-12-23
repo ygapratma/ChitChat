@@ -4,7 +4,6 @@ export type Face = {
   open: number; browY: number; browTilt: number; smile: number; lookX: number; lookY: number;
   mouth: number; sweat: number; tears: number; blush: number;
 };
-export type Body = { left: Point; right: Point; turn: number; tilt: number; nod: number; lean: number };
 
 const base: Face = { open: 0.5, browY: 0, browTilt: 0, smile: -0.1, lookX: 0, lookY: 0, mouth: 0, sweat: 0, tears: 0, blush: 0 };
 /** open 0 tertutup..1 terbuka penuh; browTilt + sedih, - marah; smile -1..1 */
@@ -52,14 +51,4 @@ export function blink(seconds: number, seed: number): number {
   const at = slot * 2.6 + 0.4 + (Math.abs(Math.sin((slot + 1) * 12.9898 + seed * 78.233) * 43758.5453) % 1) * 1.8;
   const d = Math.abs(seconds - at);
   return d > 0.1 ? 1 : d / 0.1;
-}
-
-export function mix<T extends Record<string, number | Point>>(a: T, b: T, t: number): T {
-  const out = {} as Record<string, number | Point>;
-  for (const key of Object.keys(a)) {
-    const x = a[key];
-    const y = b[key];
-    out[key] = Array.isArray(x) && Array.isArray(y) ? [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t] : (x as number) + ((y as number) - (x as number)) * t;
-  }
-  return out as T;
 }

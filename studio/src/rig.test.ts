@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bendFor, blink, elbow, face, mix, MOODS } from "./rig.ts";
+import { bendFor, blink, elbow } from "./rig.ts";
 
 test("panjang ruas lengan tidak berubah, target jauh tidak merobek lengan", () => {
   for (const hand of [[40, 200], [300, -50], [900, 900]] as [number, number][]) {
@@ -23,9 +23,4 @@ test("kedip selalu 0..1 dan memang terjadi", () => {
   const values = Array.from({ length: 300 }, (_, i) => blink(i / 30, 3));
   assert.ok(values.every((v) => v >= 0 && v <= 1));
   assert.ok(values.some((v) => v < 0.5) && values.filter((v) => v === 1).length > 240);
-});
-
-test("campuran ekspresi berada di antara keduanya", () => {
-  assert.equal(mix(face("datar"), face("kaget"), 0.5).browY, -15);
-  assert.ok(Object.keys(MOODS).length >= 10);
 });
