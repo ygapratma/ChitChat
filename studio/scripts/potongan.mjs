@@ -1,8 +1,9 @@
 // Potongan gambar tiap shot untuk diperiksa sebelum render penuh.
-// Pakai: node scripts/potongan.mjs <bundle> <props.json> <folder keluaran>
+// Pakai: node scripts/potongan.mjs <bundle> <props.json> <folder keluaran> [bagian 0..1]
+// bagian: ambil di titik itu dari panjang shot (mis. 0.12 dan 0.9 untuk melihat peralihan gerak); kosong = saat kata diucapkan
 import { openBrowser, renderStill, selectComposition } from "@remotion/renderer";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-const [bundle, propsPath, out] = process.argv.slice(2);
+const [bundle, propsPath, out, part] = process.argv.slice(2);
 const inputProps = JSON.parse(readFileSync(propsPath, "utf8"));
 mkdirSync(out, { recursive: true });
 const browser = await openBrowser("chrome");
@@ -12,7 +13,7 @@ const list = inputProps.shots.map((s, i) => {
   const line = inputProps.lines.find((l) => l.start < s.end - 0.1 && l.start + l.env.length / 30 > s.start + 0.1);
   const from = line ? Math.max(s.start, line.start) : s.start;
   const to = line ? Math.min(s.end, line.start + line.env.length / 30) : s.end;
-  const at = from + (to - from) * 0.6;
+  const at = part ? s.start + (s.end - s.start) * Number(part) : from + (to - from) * 0.6;
   const said = line?.phrases.find((p) => at >= p.from && at < p.to)?.text ?? "";
   return { no: i + 1, detik: +at.toFixed(2), tokoh_bicara: line?.speaker ?? "", kalimat: said, tokoh: s.actors.map((a) => a.name), latar: s.plate };
 });
