@@ -15,3 +15,8 @@ test("jadwal berurutan dan pas dengan durasi adegan", () => {
   assert.ok(Math.abs(list.at(-1)!.to - 10) < 1e-9);
   for (let i = 1; i < list.length; i++) assert.equal(list[i].from, list[i - 1].to);
 });
+
+test("dengan VO, baris berurutan mengikuti panjang rekaman", () => {
+  const list = schedule([{ speaker: "A", text: "halo.", voSeconds: 1 }, { speaker: "B", text: "iya.", voSeconds: 2 }], 10, 0.5);
+  assert.deepEqual(list.map((p) => [p.line, p.from, p.to]), [[0, 0.5, 1.5], [1, 1.7, 3.7]]);
+});

@@ -36,4 +36,11 @@ Produksi: `assets`, `render --draft`, `qa --draft`. Render penuh ditolak selama 
 
 Validator hanya memeriksa teks dan struktur: kutipan sumber dan gambar tetap diperiksa manusia.
 
+## VO sementara (opsional)
+```bash
+pip install piper-tts numpy
+python3 -I orchestrator/scripts/vo.py <folder_episode> <voices.json> <model.onnx>
+```
+Model `id_ID-news_tts-medium` dari rhasspy/piper-voices berlisensi CC BY-NC-SA 4.0 (non-komersial): hanya untuk draf.
+
 Lisensi Remotion: https://www.remotion.dev/docs/license

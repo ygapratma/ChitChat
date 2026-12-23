@@ -20,11 +20,19 @@ const hit = (t: number, at: number, hz: number, decay: number) => (t < at ? 0 : 
 /** Musik dan SFX buatan sendiri, jadi tidak ada urusan lisensi. */
 export function music(path: string, seconds: number) {
   const chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 196, 246.94]];
+  let noise = 1;
   writeWav(path, seconds, (t) => {
-    const chord = chords[Math.floor(t / 2.4) % chords.length];
-    const beat = t % 0.6;
-    const fade = Math.min(1, t, seconds - t);
-    return fade * (0.16 * hit(beat, 0, chord[Math.floor(t / 0.6) % 3] * 2, 6) + 0.05 * chord.reduce((s, hz) => s + tone(t, hz), 0));
+    const chord = chords[Math.floor(t / 2) % chords.length];
+    const beat = t % 0.5;
+    const off = (t + 0.25) % 0.5;
+    noise = (noise * 16807) % 2147483647;
+    const hiss = noise / 1073741823 - 1;
+    const kick = 0.5 * Math.sin(2 * Math.PI * (55 * beat + 4 * (1 - Math.exp(-beat * 30)))) * Math.exp(-beat * 14);
+    const hat = 0.09 * hiss * Math.exp(-off * 60);
+    const snare = 0.16 * hiss * (t % 1 >= 0.5 ? Math.exp(-beat * 25) : 0);
+    const pluck = 0.2 * hit(t % 0.25, 0, chord[Math.floor(t / 0.25) % 3] * 2, 12);
+    const bass = 0.18 * tone(t, chord[0] / 2) * Math.exp(-beat * 5);
+    return Math.min(1, t * 4, seconds - t) * (kick + hat + snare + pluck + bass);
   });
 }
 
@@ -36,6 +44,7 @@ export function effect(path: string, name: string) {
     "jam berdetak": (t) => 0.5 * (hit(t % 0.5, 0, 2000, 90)),
     "ketuk tablet": (t) => 0.6 * hit(t, 0, 1400, 60),
     "hening": () => 0,
+    "whoosh": (t) => 0.35 * (((Math.sin(t * 91823.7) * 43758.5) % 1)) * Math.exp(-((t - 0.12) ** 2) * 260),
   };
   if (!kinds[name]) throw new Error(`SFX tidak dikenal: ${name}`);
   writeWav(path, 1.2, kinds[name]);

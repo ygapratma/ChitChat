@@ -1,5 +1,5 @@
-export type Line = { speaker: string; text: string; vo?: string; voSeconds?: number };
-export type Phrase = { speaker: string; text: string; from: number; to: number };
+export type Line = { speaker: string; text: string; vo?: string; voSeconds?: number; shouts?: number[] };
+export type Phrase = { speaker: string; text: string; from: number; to: number; line: number };
 
 /** Potong dialog jadi frasa pendek: di tanda baca, maksimal 5 kata / 30 karakter. */
 export function phrases(text: string): string[] {
@@ -15,22 +15,28 @@ export function phrases(text: string): string[] {
   return out;
 }
 
-/** Waktu relatif adegan (detik). Tiap baris dibagi menurut jumlah karakter, atau panjang VO bila ada. */
-export function schedule(lines: Line[], duration: number): Phrase[] {
+/**
+ * Waktu relatif adegan (detik). Dengan VO, baris mengikuti panjang rekaman;
+ * tanpa VO, durasi adegan dibagi menurut jumlah karakter.
+ */
+export function schedule(lines: Line[], duration: number, lead = 0): Phrase[] {
+  const recorded = lines.length > 0 && lines.every((l) => l.voSeconds);
+  const gap = recorded ? 0.2 : 0;
   const weight = (l: Line) => l.voSeconds ?? l.text.length + 8;
   const total = lines.reduce((n, l) => n + weight(l), 0);
-  const scale = lines.every((l) => l.voSeconds) ? Math.min(1, duration / total) : duration / total;
+  const scale = recorded ? 1 : duration / total;
   const result: Phrase[] = [];
-  let clock = 0;
-  for (const line of lines) {
+  let clock = recorded ? lead : 0;
+  lines.forEach((line, index) => {
     const span = weight(line) * scale;
     const parts = phrases(line.text);
     const chars = parts.reduce((n, p) => n + p.length, 0);
     for (const part of parts) {
       const length = (span * part.length) / chars;
-      result.push({ speaker: line.speaker, text: part, from: clock, to: clock + length });
+      result.push({ speaker: line.speaker, text: part, from: clock, to: clock + length, line: index });
       clock += length;
     }
-  }
+    clock += gap;
+  });
   return result;
 }

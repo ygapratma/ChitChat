@@ -51,10 +51,19 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
     sfx[name] = file;
     add(file, "disintesis oleh orchestrator", "karya sendiri");
   }
+  effect(join(out, "whoosh.wav"), "whoosh");
+  add("whoosh.wav", "disintesis oleh orchestrator", "karya sendiri");
   music(join(out, "music.wav"), script.duration_s);
   add("music.wav", "disintesis oleh orchestrator", "karya sendiri");
 
   const missing = [...report.blockers];
+  const sourceFile = join(out, "vo/source.json");
+  const vo = existsSync(sourceFile)
+    ? json<{ source: string; license: string; temporary?: boolean; shouts?: Record<string, number[]> }>(sourceFile)
+    : undefined;
+  if (vo?.temporary) missing.push(`VO sementara: ${vo.source}, ${vo.license}`);
+  const hook = existsSync(join(out, "vo/hook.mp3")) ? "vo/hook.mp3" : undefined;
+  if (hook) add(hook, vo?.source ?? "pemilik", vo?.license ?? "milik pemilik seri");
   const scenes = script.scenes.map((scene) => ({
     ...scene,
     lines: scene.lines.map((line, i) => {
@@ -63,14 +72,14 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
         missing.push(`VO ${file} (${line.speaker}, ${cast.characters[line.speaker].voice_id})`);
         return { speaker: line.speaker, text: line.text };
       }
-      add(file, cast.characters[line.speaker].voice_id, "perlu diisi pemilik");
-      return { speaker: line.speaker, text: line.text, vo: file, voSeconds: Number(probe(join(out, file)).format.duration) };
+      add(file, vo?.source ?? cast.characters[line.speaker].voice_id, vo?.license ?? "milik pemilik seri");
+      return { speaker: line.speaker, text: line.text, shouts: vo?.shouts?.[`${scene.id}-${i + 1}`], vo: file, voSeconds: Number(probe(join(out, file)).format.duration) };
     }),
   }));
 
   const manifest: Manifest = {
     script_sha256: sha(join(dir, "script.json")), assets: list, missing,
-    props: { narrator: cast.narrator, scenes, room: "room.webp", sprites: spriteProps, sfx, music: "music.wav" },
+    props: { narrator: cast.narrator, scenes, room: "room.webp", sprites: spriteProps, sfx, music: "music.wav", hook, whoosh: "whoosh.wav" },
   };
   save(join(dir, "assets.json"), manifest);
   orch.record(episode, "assets", { missing: missing.length }, missing.length ? undefined : "assets_ready");
