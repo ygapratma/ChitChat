@@ -260,7 +260,7 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look:
             })}
             <path d={`M${left.at[0] + look.glasses.rx * left.squeeze} ${left.at[1] - 8} Q${nose.at[0]} ${left.at[1] - 22} ${right.at[0] - look.glasses.rx * right.squeeze} ${right.at[1] - 8}`} fill="none" />
           </g> : null}
-          {face.sweat > 0.02 ? <path transform={`translate(${462 + turn * 6} ${285 + drop * 95})`} opacity={face.sweat * (1 - drop) * 0.95} d="M0 -24 Q17 4 0 13 Q-17 4 0 -24Z" fill="#8fd0ef" stroke="#fff" strokeWidth="3" /> : null}
+          {face.sweat > 0.02 ? <path transform={`translate(${166 + turn * 6} ${285 + drop * 95})`} opacity={face.sweat * (1 - drop) * 0.95} d="M0 -24 Q17 4 0 13 Q-17 4 0 -24Z" fill="#8fd0ef" stroke="#fff" strokeWidth="3" /> : null}
           {face.tears > 0.6 ? <path transform={`translate(${right.at[0] + 25 * right.squeeze} ${right.at[1] + 38 + drop * 68})`} opacity={1 - drop} d="M0 -15 Q11 4 0 10 Q-11 4 0 -15Z" fill="#a8dcf2" /> : null}
         </g>
         {look.bag ? <g transform={`translate(${chest * 10} 0)`}>
