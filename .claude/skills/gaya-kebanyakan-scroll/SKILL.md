@@ -94,7 +94,10 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 - Periksa `vo/source.json`: `cocok` di bawah 0,85, `selisih_nada` di atas 3, atau `pecah` di atas 2 berarti baris itu diulang. Laporkan baris terburuk, bukan rata-rata.
 - Kirim contoh suara tiap karakter ke pemilik sebelum membuat seluruh dialog. Claude tidak bisa mendengar.
 - **Suara tiap karakter wajib dari aset**: sampel `orchestrator/characters/suara/suara-<karakter>-v1.mp3` dan `kunci-suara.json`. Satu karakter satu suara di semua episode.
-- Dialog baru dibuat dengan meniru sampel itu: `orchestrator/scripts/vo.py <episode> characters/voices_clone.json clone` (Chatterbox, MIT, offline, mode Melayu `ms` karena tidak ada mode Indonesia). Bila pemilik mengirim rekaman asli per baris, rekaman itu yang dipakai.
+- Logat harus Indonesia, bukan Melayu. Pakai VoxCPM2 (`openbmb/VoxCPM2`, Apache 2.0, mendukung Indonesia) dengan sampel karakter sebagai acuan. Jangan memakai Chatterbox mode `ms`: logatnya terbukti Melayu.
+- Teks acuan harus persis isi rekaman sampel (transkripsikan dulu; `naskah-contoh-suara.txt` tidak selalu sama). Bila berbeda, muncul kata ngawur di awal kalimat. Tulis "gw" sebagai "gue".
+- Ukur logat dengan deteksi bahasa Whisper, peluang Indonesia dibanding Melayu: di bawah 0,95 dibuat ulang.
+- `orchestrator/scripts/vo.py` mode clone masih memakai Chatterbox `ms`; pindahkan ke VoxCPM2 sebelum membuat VO episode berikutnya. Bila pemilik mengirim rekaman asli per baris, rekaman itu yang dipakai.
 - Jangan memakai suara TTS generik, suara bawaan lain, atau meniru suara orang asli (termasuk klip meme).
 - Tiruan berstatus sementara sampai pemilik mendengar dan menyetujuinya.
 - Bila sampel tidak ada (sesi baru), minta ZIP seri; jangan mengganti dengan suara lain.
