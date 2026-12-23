@@ -173,6 +173,6 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 ## Pemeriksaan sebelum render (wajib, arahan pemilik)
 Tujuannya render penuh cukup sekali. Pemeriksanya agen `pemeriksa-mutu` (`.claude/agents/`), bukan pembuat adegannya.
 1. Setelah VO jadi: `cek_suara.py`, lalu pemeriksa menilai intonasi, tanda baca, dan mutu suara. Ulang hanya kalimat yang gagal.
-2. Setelah adegan disusun: buat potongan gambar tiap shot (`remotion still`), lalu pemeriksa menilai konsistensi karakter, ekspresi, dan teks layar.
+2. Setelah adegan disusun: buat potongan gambar tiap shot (`node studio/scripts/potongan.mjs`, sekitar 20 detik), lalu pemeriksa menilai konsistensi karakter, ekspresi, dan teks layar.
 3. Render penuh hanya bila keduanya LOLOS. Laporkan ke pemilik apa yang tidak bisa dinilai tanpa telinga.
 
