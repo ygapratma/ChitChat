@@ -1,0 +1,81 @@
+---
+name: gaya-kebanyakan-scroll
+description: Gaya editing seri animasi vertikal "Kebanyakan Scroll" (latar, cahaya, angle kamera, gerak halus, transisi, efek, subtitle, audio) dan alur produksi episodenya. Pakai setiap kali membuat storyboard, adegan Remotion, render, atau QA episode seri ini.
+---
+
+# Gaya Kebanyakan Scroll
+
+Gaya edit diturunkan dari satu video referensi (angka di `references/analisis-referensi.md`).
+Yang diambil cara mengeditnya saja: jangan meniru tema, karakter, set, naskah, atau produk di dalamnya.
+
+Urutan menang bila bertabrakan: instruksi pemilik > lock dan sheet karakter (`orchestrator/characters/`, privat) > safe zone (`studio/src/safe-zone.json`) > dokumen ini.
+
+## Alur episode
+1. `orch new` -> `topic.json` -> pemilik menyetujui topik.
+2. `dossier.json` -> `orch research`.
+3. `script.json` -> `orch script` -> pemilik menyetujui `storyboard.md`. Sertakan daftar shot (di bawah).
+4. `orch assets` -> `orch render --draft` -> `orch qa --draft` -> periksa frame.
+5. Render penuh hanya bila sheet pemeran, suara, dan VO lengkap.
+Jangan pernah menjalankan `orch approve` atas nama pemilik tanpa persetujuan yang tertulis di chat.
+
+## Daftar shot
+- Panjang shot 0,9-3 detik, sasaran 1,5. Potong di batas frasa, bukan di tengah kata. Fungsi: `shotCuts` di `studio/src/motion.ts`.
+- Tiap adegan dibuka shot lebar (siapa dan di mana), lalu medium / close-up.
+- Dua shot berurutan tidak boleh berukuran sama. Ukuran: lebar, medium dua orang, close-up (wajah 40-60% lebar), insert (tangan, layar HP, benda), dan sesekali atas-meja atau sudut rendah.
+- Setiap benda atau angka yang disebut dialog dapat insert sendiri.
+- Punchline: close-up, tahan 0,5 detik tanpa gerak besar, lalu potong.
+
+## Latar
+- Set diorama penuh dengan tiga lapis: depan, karakter, belakang. Tidak ada latar warna polos.
+- Satu lokasi punya satu set dan palet tetap; dipakai lagi antar-shot dan antar-episode.
+- Latar lebih lembut dan kontras lebih rendah daripada karakter.
+- Latar hidup: minimal satu gerak pelan (jalan lewat, tirai, kipas, lampu).
+
+## Pencahayaan
+- Satu arah cahaya utama per lokasi, bayangan lembut, bayangan kontak di bawah kaki dan benda.
+- Suasana lewat grading seluruh frame: siang biru-teal cerah; malam navy; momen drama hangat oranye-merah.
+- Ganti palet hanya bila cerita pindah tempat, waktu, atau suasana.
+- Vinyet tipis boleh. Kedipan atau kilat layar penuh tidak dipakai.
+
+## Gerak (harus halus)
+- Semua gerak memakai easing (`easeInOut`, `easeOut`). Tidak ada gerak linear atau loncat satu frame.
+- Tiap shot punya satu gerak kamera pelan (`camera`): push-in bawaan, sesekali pan, tilt, pull-out. Perubahan skala maksimal 8% per shot.
+- Karakter tidak pernah beku: napas (`breathe`), lalu aksi kecil sesuai dialog. Kedip dan gerak mulut hanya bila asetnya ada; jangan melukis ulang wajah.
+- Yang bicara bergerak lebih, maksimal 12 px, tanpa pantulan patah seperti `abs(sin)`.
+- Guncangan hanya untuk punchline, di bawah 0,4 detik.
+
+## Transisi
+- Bawaan: hard cut. Subtitle boleh menyeberang potongan (L-cut).
+- Tambahan, maksimal 3 per episode dan hanya bila cerita pindah: whip-pan, zoom-through ke benda, match cut pada bentuk yang sama.
+- Tidak memakai cross-fade atau frame kosong.
+
+## Efek visual (lebih variatif, tetap terarah)
+Ini permintaan pemilik, bukan ciri referensi (referensi hampir tanpa overlay).
+Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali berurutan, wajah tidak boleh tertutup.
+
+| Momen | Pilihan |
+|---|---|
+| kata tren | ledakan teks, stempel, gelembung chat meletus |
+| kaget | garis fokus, zoom cepat ber-easing, tanda seru |
+| canggung / hening | warna memudar sebentar, titik-titik mengetik |
+| fakta | kartu sumber meluncur, stabilo pada kata kunci, coretan pada klaim salah |
+| angka | hitungan naik, insert kalkulator atau layar |
+| punchline | iris ke wajah, stiker satu buah |
+
+## Subtitle
+- Putih tebal bergaris gelap, 2-4 kata, maksimal 2 baris, tengah, muncul per frasa.
+- Frasa kunci kuning, paling banyak satu per adegan.
+- Tetap di dalam safe zone, walau referensi meletakkannya lebih rendah.
+
+## Audio
+- VO di depan, musik mengecil saat dialog, SFX jatuh tepat di aksi.
+- Target -14 sampai -16 LUFS, puncak di bawah -1 dBTP.
+- Suara karakter mengikuti `kunci-suara.json`. TTS lain hanya untuk draf dan harus diberi label.
+
+## Periksa sebelum mengirim
+- Lembar kontak tiap shot dibandingkan dengan sheet: ciri wajib terlihat, tidak ada wajah di luar safe zone.
+- Frame berurutan di tiap gerak kamera dan sambungan: tidak patah.
+- Jujur soal yang belum ada (sheet, VO, pose); jangan diganti diam-diam.
+
+## Batas aset saat ini
+Referensi dirender 3D sehingga bebas sudut. Aset seri ini gambar diam: close-up dan insert bisa dibuat dengan crop, pan, dan parallax lapisan, tetapi sudut baru (atas, rendah, menoleh) butuh gambar pose baru atau model 3D. Mengirim sheet ke layanan pembuat 3D perlu izin pemilik.
