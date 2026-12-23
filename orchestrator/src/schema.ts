@@ -115,6 +115,8 @@ export const ShotList = z.strictObject({
   highlight: z.array(text),
   scenes: z.record(z.string(), z.strictObject({
     grade: z.enum(["malam", "lembur", "terang", "drama"]),
+    /** Cuplikan tren milik pemilik (mis. meme asli), diputar utuh dengan suaranya. */
+    clip: z.strictObject({ file: text, at: z.number().min(0), crop: Box, label: text }).optional(),
     shots: z.array(z.strictObject({
       size: z.enum(["lebar", "medium", "dekat", "insert"]),
       pose: text.optional(),

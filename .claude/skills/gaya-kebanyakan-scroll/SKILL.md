@@ -89,6 +89,11 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 - Tiruan berstatus sementara sampai pemilik mendengar dan menyetujuinya.
 - Bila sampel tidak ada (sesi baru), minta ZIP seri; jangan mengganti dengan suara lain.
 
+## Aset meme tren
+- Klip meme dari pemilik disimpan di `orchestrator/characters/tren/` (privat) dan dipasang lewat `clip` di `shots.json` (`file`, `at`, `crop`, `label`).
+- Diputar utuh dengan suara aslinya, sekali per episode, di punchline, tanpa menimpa dialog.
+- Orang asli di klip tidak diubah dan suaranya tidak ditiru. Label menyebut itu meme beredar.
+
 ## Periksa sebelum mengirim
 - Lembar kontak tiap shot dibandingkan dengan sheet: ciri wajib terlihat, tidak ada wajah di luar safe zone.
 - Frame berurutan di tiap gerak kamera dan sambungan: tidak patah.

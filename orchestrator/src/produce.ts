@@ -69,9 +69,23 @@ export function assets(orch: Orchestrator, episode: string): Manifest {
   if (vo?.temporary) missing.push(`VO sementara: ${vo.source}, ${vo.license}`);
   const hook = existsSync(join(out, "vo/hook.mp3")) ? "vo/hook.mp3" : undefined;
   if (hook) add(hook, vo?.source ?? "pemilik", vo?.license ?? "milik pemilik seri");
+  const clips: Record<string, object> = {};
+  for (const scene of script.scenes) {
+    const clip = shotList.scenes[scene.id].clip;
+    if (!clip) continue;
+    const file = `clip-${scene.id}.mp4`;
+    const { x, y, width, height } = clip.crop;
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", join(characters, clip.file), "-vf", `crop=${width}:${height}:${x}:${y}`,
+      "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-c:a", "aac", "-b:a", "192k", join(out, file)]);
+    const seconds = Number(probe(join(out, file)).format.duration);
+    if (clip.at + seconds > scene.end - scene.start) throw new Error(`shots.json: klip ${scene.id} melewati akhir adegan`);
+    add(file, clip.file, "materi pihak ketiga (meme), dipakai pemilik sebagai kutipan");
+    clips[scene.id] = { file, at: clip.at, seconds, width, height, label: clip.label };
+  }
   const scenes = script.scenes.map((scene) => ({
     ...scene,
     ...shotList.scenes[scene.id],
+    clip: clips[scene.id],
     lines: scene.lines.map((line, i) => {
       const file = `vo/${scene.id}-${i + 1}.mp3`;
       if (!existsSync(join(out, file))) {

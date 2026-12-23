@@ -1,4 +1,4 @@
-import { AbsoluteFill, Audio, Img, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { InsertShot, type Insert } from "./inserts";
 import { LAYOUT } from "./layout";
 import { breathe, camera, shotCuts, type CameraMove } from "./motion";
@@ -14,6 +14,7 @@ export type EpisodeScene = {
   lines: Line[]; source_on_screen: string; sfx: string[];
   grade: "malam" | "lembur" | "terang" | "drama";
   shots: Shot[];
+  clip?: { file: string; at: number; seconds: number; width: number; height: number; label: string };
 };
 export type EpisodeProps = {
   draft: boolean;
@@ -100,6 +101,23 @@ const ShotView = ({ scene, shot, props, from, length, speaker }: { scene: Episod
   );
 };
 
+// Cuplikan tren ditampilkan apa adanya (tidak diubah), berlabel.
+const ClipCard = ({ clip }: { clip: NonNullable<EpisodeScene["clip"]> }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const pop = spring({ frame, fps, config: { damping: 14 } });
+  const width = 750;
+  const height = (clip.height / clip.width) * width;
+  return (
+    <AbsoluteFill style={{ background: "rgba(10,10,25,.82)" }}>
+      <div style={{ position: "absolute", left: 510 - width / 2, top: 380, width, transform: `scale(${0.85 + 0.15 * pop})` }}>
+        <OffthreadVideo src={staticFile(clip.file)} style={{ width, height, borderRadius: 28, border: "8px solid #fff", boxSizing: "border-box", objectFit: "cover" }} />
+        <div style={{ marginTop: 14, textAlign: "center", font: `700 26px ${FONT}`, color: "#fff" }}>{clip.label}</div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const Scene = ({ scene, index, props }: { scene: EpisodeScene; index: number; props: EpisodeProps }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -130,6 +148,11 @@ const Scene = ({ scene, index, props }: { scene: EpisodeScene; index: number; pr
           <div style={{ font: `900 54px/1.18 ${FONT}`, color: marked ? "#ffd84d" : "#fff", WebkitTextStroke: "10px #14151f", paintOrder: "stroke fill", maxWidth: 700 }}>{phrase.text}</div>
         </div>
       ) : null}
+      {scene.clip ? (
+        <Sequence from={Math.round(scene.clip.at * fps)} durationInFrames={Math.round(scene.clip.seconds * fps)}>
+          <ClipCard clip={scene.clip} />
+        </Sequence>
+      ) : null}
       {scene.source_on_screen ? (
         <div style={{ ...box(LAYOUT.source), font: `700 24px ${FONT}`, color: "#1d2033", background: "#ffffffdd", borderRadius: 14,
           display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "0 16px", boxSizing: "border-box" }}>
@@ -149,8 +172,10 @@ const Scene = ({ scene, index, props }: { scene: EpisodeScene; index: number; pr
 
 export const Episode = (props: EpisodeProps) => {
   const { fps } = useVideoConfig();
-  const speech = props.scenes.flatMap((scene, i) =>
-    schedule(scene.lines, scene.end - scene.start, leadOf(i)).map((p) => [(scene.start + p.from) * fps, (scene.start + p.to) * fps]));
+  const speech = props.scenes.flatMap((scene, i) => [
+    ...schedule(scene.lines, scene.end - scene.start, leadOf(i)).map((p) => [(scene.start + p.from) * fps, (scene.start + p.to) * fps]),
+    ...(scene.clip ? [[(scene.start + scene.clip.at) * fps, (scene.start + scene.clip.at + scene.clip.seconds) * fps]] : []),
+  ]);
   const hasVo = props.scenes.some((s) => s.lines.some((l) => l.vo));
   return (
     <AbsoluteFill>
