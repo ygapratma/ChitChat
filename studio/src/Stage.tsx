@@ -4,8 +4,10 @@ import { camera, easeInOut, type CameraMove } from "./motion";
 import { simulate, type Key, type State } from "./life";
 import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
-export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number };
+export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean };
 export type StageShot = {
+  /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
+  door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
 };
@@ -15,6 +17,7 @@ export type StageProps = {
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
   titles?: { text: string; from: number; to: number }[];
+  /** kartu penutup bersambung */ next?: { from: number; title: string; text: string };
 };
 
 const FONT = "'DejaVu Sans', 'Liberation Sans', sans-serif";
@@ -47,7 +50,7 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   return (
     <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
       <div style={{ position: "absolute", left: "4%", top: "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
-      <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 2.1 + look.seed) + 1) / 2} props={actor.props} frame={frame} />
+      <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} />
     </div>
   );
 };
@@ -67,17 +70,26 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
     const [a, b] = [shot.path.from, shot.path.to];
     [base.scale, base.x, base.y] = [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * e);
   }
-  const hand = (k: number) => Math.sin(t * 1.3 + k) * 0.6 + Math.sin(t * 2.9 + k * 2.1) * 0.25;
-  const cam = { scale: base.scale + 0.006, x: base.x + hand(1) * 4, y: base.y + hand(5) * 3 };
+  const cam = base;
+  const door = shot.door;
+  const step = door ? Math.max(0, Math.min(door.files.length - 1, Math.floor(easeInOut(Math.max(0, Math.min(1, (t - door.at) / door.seconds))) * (door.files.length - 1) + 0.5))) : 0;
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#1b1714" }}>
       <AbsoluteFill style={{ transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` }}>
-        <Plate file={shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />
+        <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />
         {/* warna suasana hanya untuk latar: warna karakter terkunci */}
         {shot.tint ? <AbsoluteFill style={{ background: shot.tint, mixBlendMode: "soft-light" }} /> : null}
       </AbsoluteFill>
       <AbsoluteFill style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }}>
-        {shot.actors.map((a) => <Performer key={a.name} actor={a} props={props} />)}
+        {shot.actors.map((a) => {
+          if (!a.inside || !door) return <Performer key={a.name} actor={a} props={props} />;
+          const [top, right, bottom] = [door.box[1], door.box[2], door.box[3]];
+          return (
+            <AbsoluteFill key={a.name} style={{ clipPath: `polygon(${door.edges[step]}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${door.edges[step]}px ${bottom}px)` }}>
+              <Performer actor={a} props={props} />
+            </AbsoluteFill>
+          );
+        })}
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 75% at 50% 42%, transparent 55%, rgba(12,8,10,.5))" }} />
     </AbsoluteFill>
@@ -109,6 +121,14 @@ export const Stage = (props: StageProps) => {
           <span style={{ display: "inline-block", background: "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 39px/1.2 ${FONT}` }}>{x.text}</span>
         </div>
       ))}
+      {props.next && t >= props.next.from ? (
+        <AbsoluteFill style={{ background: `rgba(10,9,16,${interpolate(t - props.next.from, [0, 0.35], [0, 0.72], { extrapolateRight: "clamp" })})`, alignItems: "center" }}>
+          <div style={{ position: "absolute", top: 700, left: 120, width: 780, textAlign: "center", color: "#fff", opacity: interpolate(t - props.next.from, [0.1, 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
+            <div style={{ font: `900 76px/1.2 ${FONT}`, letterSpacing: 3, color: "#ffd84d" }}>{props.next.title}</div>
+            <div style={{ font: `700 42px/1.4 ${FONT}`, marginTop: 14 }}>{props.next.text}</div>
+          </div>
+        </AbsoluteFill>
+      ) : null}
       {props.lines.map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
       {props.sfx.map((s, i) => <Sequence key={i} from={Math.round(s.at * fps)}><Audio src={staticFile(s.file)} volume={s.volume} /></Sequence>)}
       {props.music ? <Audio src={staticFile(props.music)} volume={(f) => {

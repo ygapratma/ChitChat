@@ -123,7 +123,9 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 ## Animasi karakter (wajib, supaya tidak kaku)
 Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Tidak ada bagian yang bergerak serempak. Urutan: mata, alis, kepala, badan, tangan, jari; rambut, tas, dan ujung baju menyusul sendiri. Jangan mengganti jeda ini dengan satu easing untuk semua.
-- Gerak besar punya ancang-ancang, puncak, sedikit lewat, lalu tenang. Jangan menghentikan pose di tengah.
+- Stabil lebih penting daripada ramai. Tokoh diam benar-benar diam: hanya napas, kedip, dan mata. Tidak ada goyangan badan, tangan, atau kamera yang terus-menerus. Gerak sampai dengan mulus, tidak memantul.
+- Tangan kembali turun setelah gestur. Paling banyak satu gestur per frasa, dari gestur bernama (turun, buka, tunjuk, dada, garuk, pinggang, telepon).
+- Lengan satu bentuk yang menyatu dengan bahu (`limb`), siku dekat badan. Jangan ada garis engsel atau siku melebar seperti wayang.
 - Satu kalimat 2-4 pose: persiapan, tekanan di kata kunci, lepas. Pose jatuh di kata, bukan di awal baris. Beri jeda diam sebelum reaksi emosional.
 - Pendengar selalu bereaksi. Lawan bicara saling menatap: `turn` dan `look` ke arah orangnya.
 - Tangan harus bermakna (`HANDS`: rileks, buka, tunjuk, kepal, pegang, tiga) dan tidak menutupi mata, mulut, atau subtitle.
@@ -142,3 +144,19 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Musik mengikuti cerita (`orchestrator/scripts/musik.py`): tegang di hook, jenaka, hening sebelum pertanyaan yang menohok, membangun, hampir hening saat kalimat kunci, klimaks, reda, jenaka lagi.
 - Klimaks datang setelah kalimat kunci selesai, tanpa dialog, 5-6 detik, 3-5 dB di atas dialog. Potongan gambar jatuh di ketukannya dan mengulang benda yang tadi tampak biasa.
 - Hanya satu klimaks per episode, lalu lepas dengan lelucon kecil.
+
+## Tokoh harus mudah dibedakan
+- Dua tokoh dengan peran mirip wajib beda di siluet, bentuk wajah, rambut, warna baju, dan aksesori. Uji: kecilkan gambar sampai 100 px, tetap harus terbaca siapa.
+- Suara juga beda: selisih nada tengah minimal 3 semitone, dan warna suaranya berbeda. Ukur, jangan mengira-ngira.
+- Panggilan tidak boleh membingungkan: ibunya Gion selalu "Mamak"; "Bu" hanya untuk Bu Lastri.
+- Arahan nada tiap baris ada di `arah.json` episode; intonasi mengikuti maksud kalimat.
+
+## Aksi harus terlihat dan terdengar
+- Kejadian di naskah (mengetuk, membuka pintu, menutup telepon) diperagakan dan diberi bunyi tepat di saat kena, bukan hanya disebut.
+- Pintu memakai gambar berurutan dari Blender (`benda3d.py teras ... <sudut> <potongan>`) lewat `door` di `Stage`.
+
+## Cerita bersambung (arah pemilik)
+- Seri ini berepisode dengan benang merah per musim (`orchestrator/episodes/musim-*.md`, privat). Baca dulu sebelum menulis episode baru.
+- Tiap episode punya masalah sendiri yang selesai, dan satu pertanyaan besar yang tetap terbuka.
+- Penutup menggantung 8-14 detik: informasi baru, reaksi, lalu kartu "BERSAMBUNG" dan judul berikutnya. Gantungan harus dijawab di episode berikutnya.
+- Kejadian, benda, dan janji episode lalu tetap berlaku.

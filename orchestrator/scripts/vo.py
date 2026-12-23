@@ -63,14 +63,16 @@ def reference(name):
         references[name] = (str(wav), v["ref_text"], pitch(librosa.load(wav, sr=RATE)[0]))
     return references[name]
 
-def speak(name, text):
+def speak(name, text, direction=""):
     wav, ref_text, tone = reference(name)
     limit = len(plain(text)) * 0.085 + 0.9
     best = None
     for take in range(cfg["takes"]):
         torch.manual_seed(cfg["seed"] + take)
-        x = soften(np.asarray(engine.generate(text=text, prompt_wav_path=wav, prompt_text=ref_text, reference_wav_path=wav,
-                                              cfg_value=2.0, inference_timesteps=10), dtype=np.float32))
+        # arahan nada memakai timbre sampel saja; percobaan genap kembali ke tiruan penuh bila arahan meleset
+        guided = direction and take % 2 == 0
+        voice = dict(text=f"({direction}){text}") if guided else dict(text=text, prompt_wav_path=wav, prompt_text=ref_text)
+        x = soften(np.asarray(engine.generate(**voice, reference_wav_path=wav, cfg_value=2.0, inference_timesteps=cfg.get("steps", 10)), dtype=np.float32))
         said, accent = listen(x)
         match = difflib.SequenceMatcher(None, plain(text), plain(said)).ratio()
         seconds = len(x) / RATE
@@ -78,7 +80,7 @@ def speak(name, text):
         score = match + 0.5 * min(accent, 0.95) - 0.04 * max(0, off - 2) - 0.3 * max(0, seconds - limit)
         if best is None or score > best[0]:
             best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "detik": round(seconds, 2)})
-        if best[2]["cocok"] >= 0.93 and best[2]["indonesia"] >= 0.95 and best[2]["selisih_nada"] <= 3:
+        if best[2]["cocok"] >= 0.93 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 3:
             break
     return best[1], best[2]
 
@@ -87,6 +89,8 @@ def save(path, x):
     sf.write(tmp / "line.wav", x / max(1.0, np.abs(x).max()), RATE)
     ffmpeg(tmp / "line.wav", path, "-af", "highpass=f=70,deesser=i=0.35,alimiter=limit=0.84:level=false", "-ar", "48000", "-b:a", "192k")
 
+# arahan nada per baris, mis. {"S0-1": "cemas, suara keras"}
+directions = json.loads((ep / "arah.json").read_text()) if (ep / "arah.json").exists() else {}
 record = out / "source.json"
 done = json.loads(record.read_text()).get("lines", {}) if record.exists() else {}
 for scene in script["scenes"]:
@@ -97,11 +101,12 @@ for scene in script["scenes"]:
             text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", sound, text, flags=re.I)
         text = text.lstrip('. ')
         text = text[0].upper() + text[1:]
-        if done.get(key, {}).get("teks") == text and done[key]["pembicara"] == line["speaker"] and (out / f"{key}.mp3").exists():
+        if done.get(key, {}).get("teks") == text and done[key]["pembicara"] == line["speaker"] and done[key].get("arah", "") == directions.get(key, "") and (out / f"{key}.mp3").exists():
             continue
-        x, check = speak(line["speaker"], text)
+        direction = directions.get(key, "")
+        x, check = speak(line["speaker"], text, direction)
         save(out / f"{key}.mp3", x)
-        done[key] = {"pembicara": line["speaker"], "teks": text, **check}
+        done[key] = {"pembicara": line["speaker"], "teks": text, "arah": direction, **check}
         record.write_text(json.dumps({"source": "VoxCPM2 meniru sampel suara karakter milik pemilik", "license": "Apache-2.0; sampel milik pemilik",
                                       "temporary": True, "lines": done}, ensure_ascii=False, indent=1))
         print("BARIS", key, json.dumps(done[key], ensure_ascii=False), flush=True)

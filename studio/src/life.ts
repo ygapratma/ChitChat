@@ -9,7 +9,7 @@ export type Pose = {
   hip: number; lean: number; chest: number; turn: number; tilt: number; nod: number; shrug: number;
   left: Point; right: Point; wristL: number; wristR: number;
 };
-export type Key = Partial<Pose> & { t: number; mood?: string; look?: Point; walk?: number; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; handL?: string; handR?: string };
+export type Key = Partial<Pose> & { t: number; mood?: string; look?: Point; walk?: number; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; knockL?: number; handL?: string; handR?: string };
 
 /** jari 1-4 (0 lurus..1 mengepal), renggang, sudut jempol */
 export const HANDS: Record<string, number[]> = {
@@ -20,18 +20,18 @@ export const HANDS: Record<string, number[]> = {
   pegang: [0.72, 0.78, 0.82, 0.86, 0.1, 22],
   tiga: [0, 0, 0, 1, 1.5, 12],
 };
-export const REST: Pose = { x: 0, hip: 0, lean: 0, chest: 0, turn: 0, tilt: 0, nod: 0, shrug: 0, left: [112, 930], right: [488, 930], wristL: 0, wristR: 0 };
+export const REST: Pose = { x: 0, hip: 0, lean: 0, chest: 0, turn: 0, tilt: 0, nod: 0, shrug: 0, left: [130, 950], right: [476, 950], wristL: 0, wristR: 0 };
 
 type Tune = { f: number; z: number; lead: number; wait: number };
 const TUNE = {
   gaze: { f: 5.5, z: 1, lead: 0.5, wait: 0 },
-  face: { f: 3.6, z: 0.68, lead: 0.6, wait: 0.03 },
-  head: { f: 2.1, z: 0.6, lead: -0.7, wait: 0.08 },
-  chest: { f: 1.5, z: 0.7, lead: -0.6, wait: 0.15 },
-  handX: { f: 1.85, z: 0.62, lead: -0.95, wait: 0.17 },
-  handY: { f: 2.3, z: 0.58, lead: -0.5, wait: 0.13 },
-  wrist: { f: 2.0, z: 0.42, lead: 0, wait: 0.24 },
-  finger: { f: 3.2, z: 0.75, lead: 0, wait: 0.2 },
+  face: { f: 3.2, z: 0.9, lead: 0.6, wait: 0.03 },
+  head: { f: 1.7, z: 0.92, lead: -0.25, wait: 0.08 },
+  chest: { f: 1.2, z: 1, lead: -0.2, wait: 0.12 },
+  handX: { f: 1.6, z: 0.9, lead: -0.2, wait: 0.17 },
+  handY: { f: 1.8, z: 0.88, lead: -0.12, wait: 0.13 },
+  wrist: { f: 1.7, z: 0.85, lead: 0, wait: 0.2 },
+  finger: { f: 2.6, z: 1, lead: 0, wait: 0.2 },
 } satisfies Record<string, Tune>;
 
 /** Pegas orde dua, dilangkahkan dengan dt tetap. */
@@ -104,10 +104,10 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
   const right = fingers("handR");
 
   // penekanan suara: ikut halus, bukan bergetar
-  const stress = new Spring(0, { f: 2.6, z: 0.8, lead: 0 });
-  const hair = new Spring(0, { f: 2.7, z: 0.28, lead: 0 });
-  const bag = new Spring(0, { f: 1.25, z: 0.16, lead: 0 });
-  const hem = new Spring(0, { f: 1.6, z: 0.3, lead: 0 });
+  const stress = new Spring(0, { f: 1.6, z: 1, lead: 0 });
+  const hair = new Spring(0, { f: 2, z: 0.62, lead: 0 });
+  const bag = new Spring(0, { f: 1.1, z: 0.45, lead: 0 });
+  const hem = new Spring(0, { f: 1.4, z: 0.7, lead: 0 });
   const pace = new Spring(0, { f: 3, z: 1, lead: 0 });
   const wave = (t: number, speed: number, k: number) => Math.sin(t * speed + seed * k) * 0.6 + Math.sin(t * speed * 1.73 + seed * k * 2.3) * 0.4;
   let facing = 0;
@@ -118,10 +118,11 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
   }).map((k) => k.t);
 
   /** 0 tepat saat kena, 1 saat tangan ditarik */
-  const pull = (t: number) => {
+  const pull = (t: number, side: "knock" | "knockL") => {
     for (const k of sorted) {
-      const beat = k.knock ? (t - k.t) / 0.2 : -1;
-      if (k.knock && beat >= 0 && beat < k.knock - 1) return Math.sin((beat % 1) * Math.PI);
+      const hits = k[side] ?? 0;
+      const beat = (t - k.t) / 0.2;
+      if (hits && beat >= 0 && beat < hits - 1) return Math.sin((beat % 1) * Math.PI);
     }
     return 0;
   };
@@ -145,7 +146,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
       const head = s.turn.y * 20 + s.tilt.y * 5 + s.lean.y * 7 + x;
       headSpeed = (head - headBefore) / dt;
       headBefore = head;
-      hair.step(-Math.max(-260, Math.min(260, headSpeed)) * 0.05 - stress.v * 0.35, dt);
+      hair.step(-Math.max(-260, Math.min(260, headSpeed)) * 0.03, dt);
       bag.step(-(speed * 0.045 + s.chest.v * 2.6 + s.lean.v * 1.1 + s.hip.v * 0.08), dt);
       hem.step(-(speed * 0.02 + s.chest.v * 1.2 + s.hip.v * 0.05), dt);
     }
@@ -164,24 +165,24 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
     const jitter = (k: number) => (Math.abs(Math.sin(dart * 127.1 + k * 311.7) * 43758.5453) % 1) - 0.5;
     out.push({
       pose: {
-        x, hip: s.hip.y + wave(t, 0.62, 3) * 5, lean: s.lean.y + wave(t, 0.8, 9) * 0.5 + speed * 0.012,
-        chest: s.chest.y + wave(t, 0.5, 4) * 0.05, turn: s.turn.y + wave(t, 0.7, 1) * 0.06,
-        tilt: s.tilt.y + wave(t, 0.9, 7) * 0.9 + stress.y * 1.6 * Math.sin(t * 2.3 + seed), nod: s.nod.y + stress.y * 0.42 + stress.v * 0.012,
-        shrug: s.shrug.y + stress.y * 0.12,
-        left: [s.lx.y + wave(t, 1.1, 2) * 6, s.ly.y + wave(t, 1.3, 5) * 6 - stress.y * 13],
-        right: [s.rx.y - pull(t) * 95 + wave(t, 1.2, 6) * 6, s.ry.y + wave(t, 1.05, 8) * 6 - stress.y * 20],
-        wristL: s.wl.y - s.ly.v * 0.02 + wave(t, 1.4, 11) * 3, wristR: s.wr.y + s.ry.v * 0.02 + wave(t, 1.25, 12) * 3 - stress.y * 7,
+        x, hip: s.hip.y + wave(t, 0.4, 3) * 1.6, lean: s.lean.y + wave(t, 0.45, 9) * 0.12 + speed * 0.012,
+        chest: s.chest.y + wave(t, 0.4, 4) * 0.012, turn: s.turn.y + wave(t, 0.4, 1) * 0.018,
+        tilt: s.tilt.y + wave(t, 0.4, 7) * 0.25, nod: s.nod.y + stress.y * 0.16,
+        shrug: s.shrug.y,
+        left: [s.lx.y + pull(t, "knockL") * 95, s.ly.y - stress.y * 3],
+        right: [s.rx.y - pull(t, "knock") * 95, s.ry.y - stress.y * 4],
+        wristL: s.wl.y - s.ly.v * 0.008, wristR: s.wr.y + s.ry.v * 0.008,
       },
       face: {
         ...feel, open: Math.max(0, feel.open) * blink(t, seed) * Math.min(1, 0.12 + shift / 0.09),
-        lookX: feel.lookX + jitter(1) * 0.16, lookY: feel.lookY + jitter(2) * 0.1, browY: feel.browY - stress.y * 9,
+        lookX: feel.lookX + jitter(1) * 0.07, lookY: feel.lookY + jitter(2) * 0.04, browY: feel.browY - stress.y * 5,
         sweat: Math.min(1, Math.max(0, feel.sweat)), tears: Math.min(1, Math.max(0, feel.tears)), blush: Math.min(1, Math.max(0, feel.blush)),
         mouth: Math.max(0, feel.mouth),
       },
       handL: left.map((f) => f.y), handR: right.map((f) => f.y),
-      hair: Math.max(-9, Math.min(9, hair.y)), bag: Math.max(-26, Math.min(26, bag.y)), hem: Math.max(-7, Math.min(7, hem.y)),
-      feet: [foot(0), foot(0.5)], bob: Math.abs(Math.sin((x / (STRIDE * 2)) * 2 * Math.PI)) * 13 * amount,
-      stretch: 1 - s.nod.v * 0.004,
+      hair: Math.max(-5, Math.min(5, hair.y)), bag: Math.max(-14, Math.min(14, bag.y)), hem: Math.max(-7, Math.min(7, hem.y)),
+      feet: [foot(0), foot(0.5)], bob: Math.abs(Math.sin((x / (STRIDE * 2)) * 2 * Math.PI)) * 9 * amount,
+      stretch: 1 - s.nod.v * 0.002,
     });
   }
   return out;

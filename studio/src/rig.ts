@@ -45,6 +45,17 @@ export function bendFor(shoulder: Point, hand: Point, side: 1 | -1): number {
   return -side * Math.max(-1, Math.min(1, ((dy * 0.4 - dx) / d) * 6));
 }
 
+/** Lengan alami: siku tetap dekat badan (memendek seolah mengarah ke penonton), dan hanya melebar saat tangan terangkat. */
+export function limb(shoulder: Point, target: Point, upper: number, lower: number, side: 1 | -1): { elbow: Point; hand: Point } {
+  const { elbow: e, hand } = elbow(shoulder, target, upper, lower, bendFor(shoulder, target, side));
+  const up = Math.max(0, Math.min(1, (shoulder[1] + 40 - hand[1]) / 160));
+  const limit = 26 + 62 * up * up * (3 - 2 * up);
+  const out = (e[0] - shoulder[0]) * side;
+  // batas lunak, supaya siku tidak tersentak
+  const eased = out > 0 ? limit * Math.tanh(out / limit) : out;
+  return { elbow: [shoulder[0] + eased * side, e[1]], hand };
+}
+
 /** Kedip tidak beraturan tetapi tetap sama di tiap render. 1 = mata terbuka. */
 export function blink(seconds: number, seed: number): number {
   const slot = Math.floor(seconds / 2.6);

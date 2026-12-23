@@ -6,7 +6,7 @@ Nama ada di SCENES. Benda pegangan ("pegang_*") keluar dengan latar transparan.
 import math, random, sys
 import bpy
 import bmesh  # harus sesudah bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 NAME, TEX, OUT = sys.argv[1:4]
 SAMPLES = int(sys.argv[4]) if len(sys.argv) > 4 else 64
@@ -244,21 +244,40 @@ def emit(color, strength):
     return m
 
 
-def teras():
-    """Teras kos sore: pintu kayu, jendela terali, jemuran, sandal, galon."""
+def teras(angle=0.0):
+    """Teras kos sore: pintu kayu yang bisa dibuka (angle derajat), jendela terali, jemuran, sandal, galon."""
     world((0.55, 0.68, 0.9), 0.55)
     tiles(4.8, 4.0, 0.4, mat("keramik", (0.52, 0.42, 0.34), 0.28, 0.05, 12, vary=0.22), mat("nat", (0.2, 0.17, 0.15), 0.9), y0=0.2)
     wall = mat("tembok", (0.38, 0.55, 0.47), 0.88, 0.18, 9, vary=0.2)
-    box((0, 1.55, 2.4), (6, 0.1, 5.0), wall, bevel=0)
-    box((0, 1.49, 0.22), (6, 0.03, 0.44), mat("plint", (0.22, 0.32, 0.28), 0.8, 0.2, 14, vary=0.35), bevel=0.004)
+    left, right, head = -1.385, -0.515, 2.105
+    box(((-3 + left) / 2, 1.55, 2.4), (left + 3, 0.1, 5.0), wall, bevel=0)
+    box(((3 + right) / 2, 1.55, 2.4), (3 - right, 0.1, 5.0), wall, bevel=0)
+    box(((left + right) / 2, 1.55, (head + 4.9) / 2), (right - left, 0.1, 4.9 - head), wall, bevel=0)
+    # sekilas kamar di balik pintu
+    inner = mat("dalam", (0.5, 0.4, 0.42), 0.9, 0.1, 9)
+    box((-1.0, 3.6, 1.4), (3.4, 0.1, 3.0), inner, bevel=0)
+    box((-2.4, 2.6, 1.4), (0.1, 2.0, 3.0), inner, bevel=0)
+    box((0.4, 2.6, 1.4), (0.1, 2.0, 3.0), inner, bevel=0)
+    box((-1.0, 2.6, 2.75), (3.4, 2.1, 0.1), inner, bevel=0)
+    box((-1.0, 2.55, -0.05), (3.4, 2.1, 0.1), mat("lantai", (0.35, 0.3, 0.28), 0.5), bevel=0)
+    box((-0.75, 3.1, 0.16), (1.2, 0.75, 0.24), mat("kasur", (0.12, 0.22, 0.45), 0.95, 0.3, 40), bevel=0.05)
+    box((-1.0, 3.53, 1.65), (0.42, 0.02, 0.56), mat("poster", (0.75, 0.45, 0.15), 0.6), bevel=0.002)
+    bulb((-0.9, 2.6, 2.35), 26, (1, 0.74, 0.46), 0.07)
+    skirt = mat("plint", (0.22, 0.32, 0.28), 0.8, 0.2, 14, vary=0.35)
+    box(((-3 + left) / 2, 1.49, 0.22), (left + 3, 0.03, 0.44), skirt, bevel=0.004)
+    box(((3 + right) / 2, 1.49, 0.22), (3 - right, 0.03, 0.44), skirt, bevel=0.004)
     w = wood()
-    box((-0.95, 1.47, 1.05), (0.86, 0.06, 2.1), w)
+    leaf = [box((-0.95, 1.47, 1.05), (0.86, 0.06, 2.1), w)]
     for dz in (0.55, 1.5):
-        box((-0.95, 1.43, dz), (0.6, 0.03, 0.66), wood("panel", (0.24, 0.115, 0.05)), bevel=0.02)
+        leaf.append(box((-0.95, 1.43, dz), (0.6, 0.03, 0.66), wood("panel", (0.24, 0.115, 0.05)), bevel=0.02))
     for dx in (-0.47, 0.47):
         box((-0.95 + dx, 1.46, 1.08), (0.09, 0.1, 2.2), wood("kusen", (0.2, 0.09, 0.04)))
     box((-0.95, 1.46, 2.16), (1.03, 0.1, 0.09), wood("kusen", (0.2, 0.09, 0.04)))
-    cyl((-0.64, 1.38, 1.0), 0.03, 0.05, mat("gagang", (0.75, 0.6, 0.3), 0.25, metal=1), (math.pi / 2, 0, 0))
+    leaf.append(cyl((-0.64, 1.38, 1.0), 0.03, 0.05, mat("gagang", (0.75, 0.6, 0.3), 0.25, metal=1), (math.pi / 2, 0, 0)))
+    hinge = Matrix.Translation((-1.38, 1.5, 0)) @ Matrix.Rotation(math.radians(angle), 4, "Z") @ Matrix.Translation((1.38, -1.5, 0))
+    bpy.context.view_layer.update()
+    for o in leaf:
+        o.matrix_world = hinge @ o.matrix_world
     window(0.95, 1.5, 1.45, 0.95, 1.0, wood("jendela", (0.26, 0.12, 0.05)), emit((1.0, 0.72, 0.38), 1.6))
     cloth((0.72, 1.43, 1.9), 0.42, 0.95, mat("gorden", (0.75, 0.5, 0.3), 0.9), 4, 0.02)
     rope = [(-2.2, 1.0, 2.42), (-0.7, 0.95, 2.34), (0.7, 0.95, 2.34), (2.2, 1.0, 2.42)]
@@ -464,6 +483,24 @@ def insert_chat():
     camera((0.0, -0.17, 0.43), (0.004, -0.018, 0.0), 50, 6)
 
 
+def insert_kontrol():
+    """Rahasia Mamak di meja dapur: kartu kontrol, kantong obat, strip obat."""
+    table()
+    textured(0.15, 0.2, "kontrol.png", (-0.035, -0.02, 0.003), (0, 0, 0.12), rough=0.7, curl=0.004)
+    textured(0.12, 0.15, "kantong.png", (0.085, 0.075, 0.008), (0, 0, -0.28), 0.006, 0.002, 0.3)
+    foil = mat("foil", (0.82, 0.82, 0.84), 0.28, 0.35, 90, metal=0.9)
+    box((0.085, -0.085, 0.004), (0.11, 0.045, 0.003), foil, (0, 0, -0.5), 0.001)
+    c, sn = math.cos(-0.5), math.sin(-0.5)
+    for i in range(5):
+        for j in range(2):
+            m = mat("pil", (0.9, 0.55, 0.5), 0.25, coat=1)
+            x, y = (i - 2) * 0.02, (j - 0.5) * 0.02
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.007, location=(0.085 + x * c - y * sn, -0.085 + x * sn + y * c, 0.0055))
+            bpy.context.object.scale = (1, 1, 0.55)
+            done(bpy.context.object, m, True)
+    camera((0.02, -0.46, 0.50), (0.022, -0.005, 0.0), 50, 4, (-0.03, -0.02, 0.01))
+
+
 def insert_mentah():
     """Mi yang belum diseduh: balok mi kering di mangkuk, bungkus, bumbu, termos."""
     table()
@@ -555,13 +592,17 @@ def pegang_sutil():
     camera((0, -0.9, 0), (0, 0, 0), 85)
 
 
-SCENES = {f.__name__: f for f in (teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
-SCENES[NAME]()
+SCENES = {f.__name__: f for f in (teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
+teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")
 r = scene.render
 r.engine = "CYCLES"
 r.resolution_x, r.resolution_y = (700, 700) if held else (1188, 2112)
 r.resolution_percentage = int(sys.argv[5]) if len(sys.argv) > 5 else 100
+if len(sys.argv) > 7:  # potongan pintu saja: xmin,xmax,ymin,ymax (0..1, dari bawah)
+    r.use_border = r.use_crop_to_border = True
+    r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = map(float, sys.argv[7].split(","))
 c = scene.cycles
 c.device, c.samples, c.use_denoising, c.denoiser, c.max_bounces = "CPU", SAMPLES, True, "OPENIMAGEDENOISE", 6
 c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03

@@ -1,6 +1,6 @@
 import { staticFile } from "remotion";
 import { HANDS, type State } from "./life";
-import { bendFor, elbow, type Face, type Point } from "./rig";
+import { elbow, limb, type Face, type Point } from "./rig";
 
 /** Semua gambar (SVG) berasal dari berkas rupa karakter milik seri. */
 export type Look = {
@@ -13,6 +13,8 @@ export type Look = {
   nose: string; mouth: { at: Point; width: number };
   arm: { left: Point; right: Point; upper: number; lower: number; width: number; sleeve: string; sleeveDark: string; cuff: string; sleeveTo: number };
   /** seberapa bebas rambut depan mengayun, 0..1 */ loose: number;
+  /** garis mata (keriput) yang ikut menoleh, digambar dengan mata di 0,0 */ eyeMarks?: { left: string; right: string };
+  /** kacamata mengikuti arah kepala */ glasses?: { color: string; lens: string; rx: number; ry: number; chain?: string };
   /** tas: tali diam di bahu, kantong mengayun dari pivot */ bag?: { strap: string; body: string; pivot: Point };
   /** kaki bersendi; sepatu digambar dengan mata kaki di 0,0 */
   leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; skirt?: boolean };
@@ -57,35 +59,52 @@ const Hand = ({ look, shape, flip }: { look: Look; shape: number[]; flip: 1 | -1
   );
 };
 
+const ease = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
+
+/** Lengan sebagai satu bentuk lunak yang mengecil ke pergelangan: tanpa engsel dan tanpa garis tepi di bahu. */
 const Arm = ({ look, side, target, shape, wrist, shoulder, prop }: { look: Look; side: "left" | "right"; target: Point; shape: number[]; wrist: number; shoulder: Point; prop?: Prop }) => {
   const { arm } = look;
-  const { elbow: e, hand: h } = elbow(shoulder, target, arm.upper, arm.lower, bendFor(shoulder, target, side === "left" ? -1 : 1));
+  const { elbow: e, hand: h } = limb(shoulder, target, arm.upper, arm.lower, side === "left" ? -1 : 1);
   const s = shoulder;
   const w = arm.width;
-  // siku membulat seperti kain, bukan engsel
-  const bow = (from: Point, corner: Point, to: Point): Point[] => {
-    const p = at(corner, from, 0.38);
-    const q = at(corner, to, 0.38);
-    return Array.from({ length: 9 }, (_, i) => at(at(p, corner, i / 8), at(corner, q, i / 8), i / 8));
+  const curve = (t: number): Point => {
+    // 0 bahu, 1 siku, 2 pergelangan; sudut siku dibulatkan
+    const r = 0.52;
+    if (t < 1 - r) return at(s, e, t);
+    if (t > 1 + r) return at(e, h, t - 1);
+    const u = (t - 1 + r) / (2 * r);
+    return at(at(at(s, e, 1 - r), e, u), at(e, at(e, h, r), u), u);
   };
-  // sleeveTo: 0..1 lengan atas, 1..2 sampai lengan bawah
-  const long = arm.sleeveTo > 1;
-  const end = long ? at(e, h, arm.sleeveTo - 1) : at(s, e, arm.sleeveTo);
-  const angle = (Math.atan2(h[1] - e[1], h[0] - e[0]) * 180) / Math.PI;
-  const cuffAngle = long ? angle : (Math.atan2(e[1] - s[1], e[0] - s[0]) * 180) / Math.PI;
-  const cloth: Point[] = long ? [s, ...bow(s, e, h), end] : [s, end];
+  const STEPS = 30;
+  const run = (from: number, to: number, width: (t: number) => number, color: string, shift: Point = [0, 0]) =>
+    Array.from({ length: STEPS }, (_, i) => {
+      const t0 = from + ((to - from) * i) / STEPS;
+      const t1 = from + ((to - from) * (i + 1)) / STEPS;
+      const a = curve(t0);
+      const b = curve(t1);
+      return <line key={i} x1={a[0] + shift[0]} y1={a[1] + shift[1]} x2={b[0] + shift[0] + 0.01} y2={b[1] + shift[1]} stroke={color} strokeWidth={width((t0 + t1) / 2)} strokeLinecap="round" />;
+    });
+  const skin = (t: number) => w * (0.66 - 0.2 * ease(t - 0.7));
+  const cloth = (t: number) => w * (1 - 0.2 * ease(t / 1.6));
+  const end = curve(arm.sleeveTo);
+  const stop = arm.sleeveTo - (w * 0.36) / arm.upper;
+  const near = curve(arm.sleeveTo - 0.06);
+  const cuffAngle = (Math.atan2(end[1] - near[1], end[0] - near[0]) * 180) / Math.PI;
+  const cuffWidth = cloth(arm.sleeveTo) + 5;
+  const before = curve(1.8);
+  const angle = (Math.atan2(h[1] - before[1], h[0] - before[0]) * 180) / Math.PI;
   return (
     <g>
-      <Line points={[s, ...bow(s, e, h), h]} color={look.skinDark} width={w * 0.62} />
-      <Line points={[s, ...bow(s, e, h), h]} color={look.skin} width={w * 0.54} />
+      {run(Math.min(1, arm.sleeveTo), 2, (t) => skin(t) + 4, look.skinDark)}
+      {run(Math.min(1, arm.sleeveTo) - 0.2, 2, skin, look.skin)}
       {prop ? (
         <image href={staticFile(prop.file)} x={h[0] - prop.width / 2 + prop.dx} y={h[1] - prop.height / 2 + prop.dy} width={prop.width} height={prop.height}
           transform={`rotate(${prop.rotate + wrist} ${h[0]} ${h[1]})`} />
       ) : null}
-      <g transform={`translate(${h[0]} ${h[1]}) rotate(${angle + wrist})`}><Hand look={look} shape={shape} flip={side === "left" ? 1 : -1} /></g>
-      <Line points={cloth} color={arm.sleeveDark} width={w + 7} />
-      <Line points={cloth} color={arm.sleeve} width={w} />
-      <rect x={-15} y={-(w + 14) / 2} width={30} height={w + 14} rx={11} fill={arm.cuff} transform={`translate(${end[0]} ${end[1]}) rotate(${cuffAngle})`} />
+      <g transform={`translate(${h[0]} ${h[1]}) rotate(${angle + Math.max(-32, Math.min(32, wrist))}) scale(0.94)`}><Hand look={look} shape={shape} flip={side === "left" ? 1 : -1} /></g>
+      {run(0.3, stop, (t) => cloth(t) + 5 * ease((t - 0.3) / 0.35), arm.sleeveDark)}
+      {run(0, stop, cloth, arm.sleeve)}
+      <rect x={-22} y={-cuffWidth / 2} width={27} height={cuffWidth} rx={10} fill={arm.cuff} transform={`translate(${end[0]} ${end[1]}) rotate(${cuffAngle})`} />
     </g>
   );
 };
@@ -220,12 +239,27 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look:
           {face.blush > 0 ? <g fill="#d9483a" opacity={0.28 * face.blush}>
             <ellipse cx={left.at[0] - 20 * left.squeeze} cy={left.at[1] + 58} rx={36 * left.squeeze} ry="19" /><ellipse cx={right.at[0] + 20 * right.squeeze} cy={right.at[1] + 58} rx={36 * right.squeeze} ry="19" /></g> : null}
           <g transform={`translate(${cheek.x - 338 * cheek.squeeze} ${pose.nod * 13 + jaw * 0.5}) scale(${cheek.squeeze} 1)`}><Svg html={look.cheek} /></g>
+          {look.eyeMarks ? [left, right].map((eye, i) => <g key={i} transform={`translate(${eye.at[0]} ${eye.at[1]}) scale(${eye.squeeze} 1)`}><Svg html={i ? look.eyeMarks!.right : look.eyeMarks!.left} /></g>) : null}
           <Eye look={look} c={left.at} face={face} side={-1} squeeze={left.squeeze} />
           <Eye look={look} c={right.at} face={face} side={1} squeeze={right.squeeze} />
           <g transform={`translate(${nose.at[0]} ${pose.nod * 17}) skewX(${-turn * 7}) scale(${1 - Math.abs(turn) * 0.1} 1) translate(-300 0)`}><Svg html={look.nose} /></g>
           <Mouth look={look} face={face} lips={lips} center={[mouth.at[0], mouth.at[1] + jaw * 0.6]} squeeze={mouth.squeeze} />
           <g transform={`translate(${300 + turn * 9} ${330 + pose.nod * 7}) skewX(${-state.hair * 0.9 * look.loose}) scale(${1.05 - look.loose * 0.05} ${1 - Math.abs(state.hair) * 0.002}) translate(-300 -330)`}><Svg html={look.hair} /></g>
           {brow(left, -1)}{brow(right, 1)}
+          {look.glasses ? <g fill={look.glasses.lens} stroke={look.glasses.color} strokeWidth="8" strokeLinejoin="round">
+            {look.glasses.chain ? <path d={`M${128 + turn * 14} 372 Q${116 + turn * 8} 500 ${196} 596 M${474 + turn * 14} 372 Q${486 + turn * 8} 500 ${406} 596`} fill="none" stroke={look.glasses.chain} strokeWidth="5" strokeDasharray="1 9" strokeLinecap="round" /> : null}
+            {[left, right].map((eye, i) => {
+              const { rx, ry } = look.glasses!;
+              const o = i ? 1 : -1;
+              const [x, y] = [eye.at[0], eye.at[1] + 6];
+              const r = rx * eye.squeeze;
+              return <g key={i}>
+                <path d={`M${x + o * (r + 1)} ${y - 14} L${i ? 474 + turn * 12 : 128 + turn * 12} ${368 + pose.nod * 4}`} fill="none" />
+                <path d={`M${x - o * r} ${y - ry * 0.55} Q${x} ${y - ry * 1.12} ${x + o * r * 1.14} ${y - ry * 0.98} Q${x + o * r * 1.12} ${y + ry * 0.7} ${x} ${y + ry} Q${x - o * r * 1.06} ${y + ry * 0.8} ${x - o * r} ${y - ry * 0.55}Z`} />
+              </g>;
+            })}
+            <path d={`M${left.at[0] + look.glasses.rx * left.squeeze} ${left.at[1] - 8} Q${nose.at[0]} ${left.at[1] - 22} ${right.at[0] - look.glasses.rx * right.squeeze} ${right.at[1] - 8}`} fill="none" />
+          </g> : null}
           {face.sweat > 0.02 ? <path transform={`translate(${462 + turn * 6} ${285 + drop * 95})`} opacity={face.sweat * (1 - drop) * 0.95} d="M0 -24 Q17 4 0 13 Q-17 4 0 -24Z" fill="#8fd0ef" stroke="#fff" strokeWidth="3" /> : null}
           {face.tears > 0.6 ? <path transform={`translate(${right.at[0] + 25 * right.squeeze} ${right.at[1] + 38 + drop * 68})`} opacity={1 - drop} d="M0 -15 Q11 4 0 10 Q-11 4 0 -15Z" fill="#a8dcf2" /> : null}
         </g>

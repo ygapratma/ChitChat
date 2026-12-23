@@ -168,9 +168,26 @@ for m in (48, 55, 64):
 playful(cue["jenaka"], cue["kena"] - 0.5, 0.8)
 put(pizz(45, 0.2), cue["kena"], 4)
 put(pizz(44, 0.2), cue["kena"] + 0.22, 3.6)
-playful(cue["kena"] + 0.9, cue["durasi"] - 1.6, 0.9)
-for k, m in enumerate((48, 55, 64, 72, 76)):
-    put(piano(m, 2, 0.5), cue["durasi"] - 1.45 + k * 0.05, 0.75, -0.2 + 0.1 * k, 0.6)
+if "rahasia" in cue:
+    # episode bersambung: senyum hilang, nada menggantung, lalu sentakan jenaka dan akor yang tidak selesai
+    playful(cue["kena"] + 0.9, cue["rahasia"] - 0.15, 0.9)
+    long = cue["sambung"] - cue["rahasia"]
+    for m in (45, 52):
+        put(strings(m, long, 1.6, 0.4, 1100), cue["rahasia"] + 0.2, 0.6, 0, 0.6)
+    t, i = cue["rahasia"] + 0.9, 0
+    while t < cue["sambung"] - 0.8:
+        put(piano((76, 72, 71, 72)[i % 4], 2.2, 0.8), t, 0.75, 0.15, 0.8)
+        t += 1.5
+        i += 1
+    put(pizz(45, 0.2), cue["sambung"], 4)
+    put(pizz(46, 0.2), cue["sambung"] + 0.25, 3.6)
+    for k, m in enumerate((41, 53, 60, 64, 71)):
+        put(strings(m, 1.5, 0.12, 0.6, 2400), cue["kartu"], 0.75, -0.2 + 0.1 * k, 0.7)
+        put(piano(m + 12, 1.6, 0.5), cue["kartu"] + 0.06 * k, 0.7, -0.2 + 0.1 * k, 0.7)
+else:
+    playful(cue["kena"] + 0.9, cue["durasi"] - 1.6, 0.9)
+    for k, m in enumerate((48, 55, 64, 72, 76)):
+        put(piano(m, 2, 0.5), cue["durasi"] - 1.45 + k * 0.05, 0.75, -0.2 + 0.1 * k, 0.6)
 
 t = np.arange(int(1.9 * R)) / R
 for ch in range(2):
