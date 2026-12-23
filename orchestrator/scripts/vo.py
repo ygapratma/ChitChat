@@ -65,7 +65,7 @@ def reference(name):
 
 def speak(name, text, direction=""):
     wav, ref_text, tone = reference(name)
-    limit = len(plain(text)) * cfg.get("pace", 0.085) + 0.9
+    limit = len(plain(text)) * cfg.get("pace", 0.085) + cfg.get("slack", 0.9)
     best = None
     for take in range(cfg["takes"]):
         torch.manual_seed(cfg["seed"] + take)
@@ -78,9 +78,10 @@ def speak(name, text, direction=""):
         seconds = len(x) / RATE
         off = abs(12 * np.log2(max(pitch(x), 1) / tone))
         score = match + 0.5 * min(accent, 0.95) - 0.04 * max(0, off - 2) - 0.3 * max(0, seconds - limit)
+        print("  coba", take, bool(guided), json.dumps({"cocok": round(match, 2), "id": round(accent, 2), "nada": round(off, 1), "detik": round(seconds, 2), "batas": round(limit, 2)}), flush=True)
         if best is None or score > best[0]:
             best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "detik": round(seconds, 2)})
-        if best[2]["cocok"] >= 0.93 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 3:
+        if best[2]["cocok"] >= 0.93 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 3 and best[2]["detik"] <= limit * 1.1:
             break
     return best[1], best[2]
 

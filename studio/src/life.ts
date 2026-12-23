@@ -9,7 +9,7 @@ export type Pose = {
   hip: number; lean: number; chest: number; turn: number; tilt: number; nod: number; shrug: number;
   left: Point; right: Point; wristL: number; wristR: number;
 };
-export type Key = Partial<Pose> & { t: number; mood?: string; look?: Point; walk?: number; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; knockL?: number; handL?: string; handR?: string };
+export type Key = Partial<Pose> & { t: number; mood?: string; /** ubahan halus di atas mood */ face?: Partial<Face>; look?: Point; walk?: number; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; knockL?: number; handL?: string; handR?: string };
 
 /** jari 1-4 (0 lurus..1 mengepal), renggang, sudut jempol */
 export const HANDS: Record<string, number[]> = {
@@ -71,6 +71,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
     for (const k of sorted) {
       if (k.t > t) break;
       if (k.mood) out = face(k.mood);
+      if (k.face) out = { ...out, ...k.face };
       if (k.look) out = { ...out, lookX: k.look[0], lookY: k.look[1] };
     }
     return out;

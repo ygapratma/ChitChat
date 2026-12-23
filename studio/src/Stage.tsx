@@ -4,9 +4,10 @@ import { camera, easeInOut, type CameraMove } from "./motion";
 import { simulate, type Key, type State } from "./life";
 import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
-export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean };
+export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean;
+  /** tokoh menua: rupa berganti mulai `from`, dan kepala makin menunduk (`droop`) */ ages?: { from: number; look: string; droop?: number }[] };
 /** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
-export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number }; streak?: number; front?: boolean; clipTop?: number };
+export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number };
 export type StageShot = {
   /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
@@ -19,7 +20,7 @@ export type StageProps = {
   duration: number; note: string; /** label di kiri, bila tokoh berdiri di tengah */ noteLeft?: boolean; titleTop?: number; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
-  titles?: { text: string; from: number; to: number }[];
+  titles?: { text: string; from: number; to: number; /** kiri, atas, lebar, ukuran huruf */ box?: [number, number, number, number]; color?: string }[];
   /** kartu penutup bersambung */ next?: { from: number; title: string; text: string };
 };
 
@@ -43,9 +44,12 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
-  const look = props.looks[actor.name];
+  const age = actor.ages?.filter((a) => t >= a.from).at(-1);
+  const look = props.looks[age?.look ?? actor.name];
   const track = trackOf(actor, props, fps);
-  const state = track[Math.min(frame, track.length - 1)];
+  const raw = track[Math.min(frame, track.length - 1)];
+  const droop = age?.droop ?? 0;
+  const state = droop ? { ...raw, pose: { ...raw.pose, nod: raw.pose.nod + droop, shrug: raw.pose.shrug - droop * 0.6 } } : raw;
   const line = props.lines.find((l) => l.speaker === actor.name && t >= l.start - 0.07 && t < l.start + l.env.length / fps);
   const lips = line?.lips?.[Math.max(0, Math.min(line.lips.length - 1, Math.round((t - line.start) * fps) + 2))];
   const width = (actor.height * 600) / 1400;
@@ -68,7 +72,7 @@ const LayerView = ({ layer }: { layer: Layer }) => {
   const t = useCurrentFrame() / fps;
   const [x, y, width, height] = layer.box;
   const s = layer.shift;
-  const go = (at: number) => { const p = s ? Math.max(0, Math.min(1, (at - s.at) / s.seconds)) : 0; return s ? s.from + (s.to - s.from) * p ** 1.6 : 0; };
+  const go = (at: number) => { const p = s ? Math.max(0, Math.min(1, (at - s.at) / s.seconds)) : 0; return s ? s.from + (s.to - s.from) * p ** (s.power ?? 1.6) : 0; };
   const speed = Math.abs(go(t) - go(t - 1 / fps));
   const blur = Math.min(40, speed * (layer.streak ?? 0));
   const id = `lapis-${layer.file.replace(/[^a-z0-9]/gi, "")}`;
@@ -152,8 +156,8 @@ export const Stage = (props: StageProps) => {
         <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>{props.note}</span>
       </div>
       {props.titles?.filter((x) => t >= x.from && t < x.to).map((x) => (
-        <div key={x.text} style={{ position: "absolute", left: 120, top: props.titleTop ?? 318, width: 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
-          <span style={{ display: "inline-block", background: "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 39px/1.2 ${FONT}` }}>{x.text}</span>
+        <div key={x.text} style={{ position: "absolute", left: x.box?.[0] ?? 120, top: x.box?.[1] ?? props.titleTop ?? 318, width: x.box?.[2] ?? 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
+          <span style={{ display: "inline-block", background: x.color ?? "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 ${x.box?.[3] ?? 39}px/1.2 ${FONT}` }}>{x.text}</span>
         </div>
       ))}
       {props.next && t >= props.next.from ? (
