@@ -4,16 +4,19 @@ import { camera, easeInOut, type CameraMove } from "./motion";
 import { simulate, type Key, type State } from "./life";
 import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
-export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean };
+export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean };
+/** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
+export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number }; streak?: number; front?: boolean; clipTop?: number };
 export type StageShot = {
   /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
+  layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
 export type StageProps = {
-  duration: number; note: string; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
+  duration: number; note: string; /** label di kiri, bila tokoh berdiri di tengah */ noteLeft?: boolean; titleTop?: number; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
   titles?: { text: string; from: number; to: number }[];
@@ -49,8 +52,8 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const x = actor.x + (state.pose.x * width) / 600;
   return (
     <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
-      <div style={{ position: "absolute", left: "4%", top: "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
-      <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} />
+      <div style={{ position: "absolute", left: "4%", top: "95.5%", display: actor.sit ? "none" : undefined, width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
+      <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} sit={actor.sit} />
     </div>
   );
 };
@@ -58,6 +61,34 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
 const Plate = ({ file, zoom, at, blur }: { file: string; zoom: number; at: [number, number]; blur?: number }) => (
   <Img src={staticFile(file)} style={{ position: "absolute", left: -54, top: -96, width: 1188, height: 2112, transform: `scale(${zoom})`, transformOrigin: `${at[0]}px ${at[1]}px`, filter: blur ? `blur(${blur}px)` : undefined }} />
 );
+
+/** Kendaraan berangkat: pelan dulu, lalu melaju. */
+const LayerView = ({ layer }: { layer: Layer }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const [x, y, width, height] = layer.box;
+  const s = layer.shift;
+  const go = (at: number) => { const p = s ? Math.max(0, Math.min(1, (at - s.at) / s.seconds)) : 0; return s ? s.from + (s.to - s.from) * p ** 1.6 : 0; };
+  const speed = Math.abs(go(t) - go(t - 1 / fps));
+  const blur = Math.min(40, speed * (layer.streak ?? 0));
+  const id = `lapis-${layer.file.replace(/[^a-z0-9]/gi, "")}`;
+  return (
+    <svg style={{ position: "absolute", inset: 0, overflow: "visible" }} width={1080} height={1920}>
+      <filter id={id} x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation={`${blur} 0`} /></filter>
+      <image href={staticFile(layer.file)} x={x + go(t)} y={y} width={width} height={height} preserveAspectRatio="none" filter={blur > 0.5 ? `url(#${id})` : undefined}
+        style={layer.clipTop === undefined ? undefined : { clipPath: `inset(${layer.clipTop}px 0 0 0)` }} />
+    </svg>
+  );
+};
+
+const Steam = ({ x, y }: { x: number; y: number }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  return <>{[0, 1, 2].map((i) => {
+    const p = (t * 0.32 + i / 3) % 1;
+    return <div key={i} style={{ position: "absolute", left: x - 16 + Math.sin(p * 5 + i * 2) * 12, top: y - p * 150, width: 32, height: 70, borderRadius: "50%", background: "#fff", opacity: Math.sin(p * Math.PI) * 0.2, filter: "blur(13px)" }} />;
+  })}</>;
+};
 
 const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   const frame = useCurrentFrame();
@@ -75,12 +106,14 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   const step = door ? Math.max(0, Math.min(door.files.length - 1, Math.floor(easeInOut(Math.max(0, Math.min(1, (t - door.at) / door.seconds))) * (door.files.length - 1) + 0.5))) : 0;
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#1b1714" }}>
-      <AbsoluteFill style={{ transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` }}>
+      <AbsoluteFill style={shot.lock ? { transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }
+        : { transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` }}>
         <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />
         {/* warna suasana hanya untuk latar: warna karakter terkunci */}
         {shot.tint ? <AbsoluteFill style={{ background: shot.tint, mixBlendMode: "soft-light" }} /> : null}
       </AbsoluteFill>
       <AbsoluteFill style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }}>
+        {shot.layers?.filter((l) => !l.front).map((l, i) => <LayerView key={i} layer={l} />)}
         {shot.actors.map((a) => {
           if (!a.inside || !door) return <Performer key={a.name} actor={a} props={props} />;
           const [top, right, bottom] = [door.box[1], door.box[2], door.box[3]];
@@ -90,6 +123,8 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
             </AbsoluteFill>
           );
         })}
+        {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} />)}
+        {shot.steam?.map(([x, y], i) => <Steam key={i} x={x} y={y} />)}
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 75% at 50% 42%, transparent 55%, rgba(12,8,10,.5))" }} />
     </AbsoluteFill>
@@ -113,11 +148,11 @@ export const Stage = (props: StageProps) => {
           <div style={{ font: `900 56px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{phrase.text}</div>
         </div>
       ) : null}
-      <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: "right", color: "#fff" }}>
+      <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: props.noteLeft ? "left" : "right", color: "#fff" }}>
         <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>{props.note}</span>
       </div>
       {props.titles?.filter((x) => t >= x.from && t < x.to).map((x) => (
-        <div key={x.text} style={{ position: "absolute", left: 120, top: 318, width: 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
+        <div key={x.text} style={{ position: "absolute", left: 120, top: props.titleTop ?? 318, width: 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
           <span style={{ display: "inline-block", background: "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 39px/1.2 ${FONT}` }}>{x.text}</span>
         </div>
       ))}
