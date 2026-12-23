@@ -134,6 +134,33 @@ const Legs = ({ look, hipShift, feet, bob, turn }: { look: Look; hipShift: numbe
   );
 };
 
+/** Duduk menghadap penonton: badan turun, paha memendek ke arah kamera, betis tegak. */
+const SIT = 170;
+const Lap = ({ look, feet }: { look: Look; feet: [Point, Point] }) => {
+  const { leg } = look;
+  const y = leg.hip[0][1] + SIT;
+  return (
+    <g>
+      <Line points={[[leg.hip[0][0], y - 40], [leg.hip[1][0], y - 40]]} color={leg.shade} width={leg.width - 4} />
+      {([0, 1] as const).map((i) => {
+        const side = i === 0 ? -1 : 1;
+        const hip: Point = [leg.hip[i][0], leg.hip[i][1] + SIT - 48];
+        const knee: Point = [leg.hip[i][0] + side * 16, leg.hip[i][1] + SIT + 14];
+        const ankle: Point = [leg.foot[i][0] + side * 6 + feet[i][0], leg.foot[i][1] + feet[i][1]];
+        return (
+          <g key={i}>
+            <g transform={`translate(${ankle[0]} ${ankle[1]}) scale(${side} 1)`}><Svg html={leg.shoe} /></g>
+            <Line points={[knee, leg.skirt ? ankle : at(ankle, knee, 0.3)]} color={leg.shade} width={leg.width} />
+            <Line points={[hip, knee]} color={leg.shade} width={leg.width + 12} />
+            <Line points={[hip, at(knee, hip, 0.12)]} color={leg.color} width={leg.width - 6} />
+            <Line points={[[knee[0] + side * 16, knee[1] - 26], [knee[0] + side * 22, knee[1] - 6]]} color={leg.light} width={leg.width * 0.2} opacity={0.6} />
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
 const Eye = ({ look, c, face, side, squeeze }: { look: Look; c: Point; face: Face; side: 1 | -1; squeeze: number }) => {
   const { rx, ry } = look.eyes;
   const open = Math.max(0, face.open + (look.awake ?? 0) * Math.min(1, face.open * 2) * (face.open < 0.9 ? 1 : 0));
@@ -200,7 +227,7 @@ const onHead = (x: number, turn: number, depth = 1): { x: number; squeeze: numbe
   return { x: 300 + 172 * depth * Math.sin(seen), squeeze: Math.max(0.3, Math.cos(seen) / Math.cos(theta)) };
 };
 
-export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look: Look; state: State; lips?: Lips; breath: number; props?: Prop[]; frame: number }) => {
+export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = false }: { look: Look; state: State; lips?: Lips; breath: number; props?: Prop[]; frame: number; sit?: boolean }) => {
   const { pose, face } = state;
   const turn = Math.max(-1.15, Math.min(1.15, pose.turn));
   const chest = Math.max(-1, Math.min(1, pose.chest));
@@ -222,11 +249,11 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look:
   const narrow = Math.cos(chest * 0.55);
   const shoulder = (p: Point): Point => [300 + (p[0] - 300) * narrow + chest * 12, p[1] - pose.shrug * 24 - breath * 3];
   const jaw = (lips ? lips[0] : face.mouth) * 5;
-  const lift = -breath * 5 - state.bob;
+  const lift = -breath * 5 - state.bob + (sit ? SIT : 0);
   return (
     <svg viewBox="0 0 600 1400" width="100%" height="100%" style={{ overflow: "visible", position: "absolute", inset: 0 }}>
       <defs dangerouslySetInnerHTML={{ __html: look.defs }} />
-      <Legs look={look} hipShift={pose.hip} feet={state.feet} bob={state.bob} turn={turn} />
+      {sit ? null : <Legs look={look} hipShift={pose.hip} feet={state.feet} bob={state.bob} turn={turn} />}
       <g transform={`translate(${pose.hip} ${lift}) rotate(${pose.lean} 300 980)`}>
         <g transform={`translate(${300 + chest * 6} 600) skewX(${state.hem * 0.8}) scale(${narrow * 0.5 + 0.5} 1) translate(-300 -600)`}><Svg html={look.back} /></g>
         <g transform={`translate(${chest * 9} ${-pose.shrug * 8})`}><Svg html={look.neck} /></g>
@@ -265,6 +292,8 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look:
         </g>
         {look.bag ? <g transform={`translate(${chest * 10} 0)`}>
           <Svg html={look.bag.strap} /><g transform={`rotate(${state.bag} ${look.bag.pivot[0]} ${look.bag.pivot[1]})`}><Svg html={look.bag.body} /></g></g> : null}
+        {/* paha di atas ujung baju, di bawah lengan */}
+        {sit ? <g transform={`translate(0 ${-lift})`}><Lap look={look} feet={state.feet} /></g> : null}
         <Arm look={look} side="left" target={pose.left} shape={held("left") ? HANDS.pegang : state.handL} wrist={pose.wristL} shoulder={shoulder(look.arm.left)} prop={held("left")} />
         <Arm look={look} side="right" target={pose.right} shape={held("right") ? HANDS.pegang : state.handR} wrist={pose.wristR} shoulder={shoulder(look.arm.right)} prop={held("right")} />
       </g>
