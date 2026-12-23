@@ -452,6 +452,42 @@ def insert_obat():
     camera((0.0, -0.50, 0.38), (0.0, -0.01, 0.02), 50, 3.5, (0.0, -0.01, 0.01))
 
 
+def insert_chat():
+    """HP menyala di meja; layarnya dari chat.png."""
+    table()
+    box((0, 0.0, 0.0055), (0.112, 0.226, 0.011), mat("bodi", (0.02, 0.02, 0.025), 0.2, coat=1), (0, 0, 0.07), 0.005)
+    o = textured(0.104, 0.218, "chat.png", (0, 0, 0.0114), (0, 0, 0.07), rough=0.12)
+    n = o.data.materials[0].node_tree
+    b = n.nodes["Principled BSDF"]
+    n.links.new(next(x for x in n.nodes if x.type == "TEX_IMAGE").outputs[0], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = 0.75
+    camera((0.0, -0.17, 0.43), (0.004, -0.018, 0.0), 50, 6)
+
+
+def insert_mentah():
+    """Mi yang belum diseduh: balok mi kering di mangkuk, bungkus, bumbu, termos."""
+    table()
+    x0, y0 = 0.01, -0.045
+    lathe([(0, 0), (0.045, 0), (0.05, 0.012), (0.1, 0.06), (0.112, 0.085)], mat("mangkuk", (0.88, 0.87, 0.82), 0.12, coat=1), (x0, y0, 0), 0.005)
+    ms = [mat(f"kering{i}", c, 0.55) for i, c in enumerate(((0.85, 0.66, 0.33), (0.9, 0.73, 0.42), (0.78, 0.57, 0.26)))]
+    a = 0.4
+    for layer in range(5):
+        for i in range(17):
+            v = (i / 16 - 0.5) * 0.098
+            pts = []
+            for k in range(34):
+                u = (k / 33 - 0.5) * 0.104
+                w = v + 0.0042 * math.sin(k * 1.55 + i * 0.7 + layer * 1.9)
+                z = 0.05 + layer * 0.0062 + 0.0022 * math.sin(k * 1.55 + i * 1.3 + layer)
+                pts.append((x0 + u * math.cos(a) - w * math.sin(a), y0 + u * math.sin(a) + w * math.cos(a), z))
+            tube(pts, 0.0017, ms[(i + layer) % 3])
+    textured(0.13, 0.155, "mi.png", (-0.06, 0.13, 0.085), (1.2, 0, 0.12), 0.012, 0.002, 0.22, 0.7)
+    for i, c in enumerate(((0.75, 0.75, 0.78), (0.7, 0.12, 0.05))):
+        box((0.125 - i * 0.012, -0.12 + i * 0.03, 0.004 + i * 0.004), (0.034, 0.05, 0.005), mat("bumbu", c, 0.25, 0.5, 60, metal=0.7 if not i else 0.1, coat=0.5), (0, 0, 0.5 - i * 0.5), 0.002)
+    lathe([(0, 0), (0.05, 0), (0.053, 0.2), (0.04, 0.25), (0.04, 0.28), (0, 0.28)], mat("termos", (0.15, 0.4, 0.42), 0.3, coat=0.6), (0.11, 0.16, 0))
+    camera((0.01, -0.56, 0.43), (0.0, -0.01, 0.045), 46, 3.5, (0.0, -0.05, 0.08))
+
+
 def pen(loc, rot):
     m = mat("pulpen", (0.05, 0.12, 0.5), 0.25, coat=0.8)
     o = cyl(loc, 0.0045, 0.12, m, rot)
@@ -519,7 +555,7 @@ def pegang_sutil():
     camera((0, -0.9, 0), (0, 0, 0), 85)
 
 
-SCENES = {f.__name__: f for f in (teras, kamar, dapur, insert_mi, insert_obat, insert_buku, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+SCENES = {f.__name__: f for f in (teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 SCENES[NAME]()
 held = NAME.startswith("pegang_")
 r = scene.render

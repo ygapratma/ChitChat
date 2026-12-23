@@ -95,6 +95,7 @@ for scene in script["scenes"]:
         text = line["text"]
         for word, sound in cfg["pronounce"].items():
             text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", sound, text, flags=re.I)
+        text = text.lstrip('. ')
         text = text[0].upper() + text[1:]
         if done.get(key, {}).get("teks") == text and done[key]["pembicara"] == line["speaker"] and (out / f"{key}.mp3").exists():
             continue

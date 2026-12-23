@@ -118,7 +118,10 @@ export const Stage = (props: StageProps) => {
       </div>
       {props.lines.map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
       {props.sfx.map((s, i) => <Sequence key={i} from={Math.round(s.at * fps)}><Audio src={staticFile(s.file)} volume={s.volume} /></Sequence>)}
-      {props.music ? <Audio src={staticFile(props.music)} volume={0.1} /> : null}
+      {props.music ? <Audio src={staticFile(props.music)} volume={(f) => {
+        const near = Math.min(...props.lines.map((l) => Math.max(l.start - f / fps, f / fps - l.start - l.env.length / fps, 0)), 9);
+        return interpolate(near, [0.1, 0.7], [0.09, 0.26], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+      }} /> : null}
     </AbsoluteFill>
   );
 };
