@@ -1,0 +1,4 @@
+node_modules/
+out/
+# aset seri bersifat privat: repo ini publik
+public/private/
