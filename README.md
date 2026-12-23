@@ -30,6 +30,8 @@ npm run orch
 ```
 Alur: `new`, isi `topic.json`, `approve --gate topic`, isi `dossier.json`, `research`, isi `script.json`, `script`, `approve --gate storyboard`. Skema ada di `templates/`.
 
+Produksi: `assets`, `render --draft`, `qa --draft`. Render penuh ditolak selama sheet pemeran, suara, atau VO belum lengkap. VO ditaruh di `episodes/<episode>/assets/vo/<adegan>-<nomor>.mp3`, lalu jalankan `assets` lagi.
+
 `episodes/` dan `characters/` diabaikan git. Simpan salinannya di luar repo.
 
 Validator hanya memeriksa teks dan struktur: kutipan sumber dan gambar tetap diperiksa manusia.

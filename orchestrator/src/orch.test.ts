@@ -133,3 +133,12 @@ test("sheet berubah diam-diam ditolak", () => {
   writeFileSync(join(f.home, "characters/sheet.png"), "sheet-v2");
   assert.match(f.orch.check(f.ep, "script").errors.join(), /berubah/);
 });
+
+test("produksi butuh storyboard disetujui, status tidak bisa lompat", async () => {
+  const { assets } = await import("./produce.ts");
+  const f = fixture();
+  f.toResearched();
+  f.orch.script(f.ep);
+  assert.throws(() => assets(f.orch, f.ep), /storyboard belum disetujui/);
+  assert.throws(() => f.orch.record(f.ep, "qa", {}, "qa_passed"), /tidak bisa lompat/);
+});

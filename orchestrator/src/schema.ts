@@ -107,6 +107,9 @@ export const Config = z.strictObject({
   max_words_per_second: z.number(),
 });
 
+const Box = z.strictObject({ x: z.int().min(0), y: z.int().min(0), width: z.int().positive(), height: z.int().positive() });
+export const Sprites = z.strictObject({ sheet: text, room: text, poses: z.record(z.string(), Box) });
+
 export type Topic = z.infer<typeof Topic>;
 export type Dossier = z.infer<typeof Dossier>;
 export type Script = z.infer<typeof Script>;

@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { phrases, schedule } from "./timeline.ts";
+
+test("frasa pendek dan tidak ada kata hilang", () => {
+  const text = "satu dua tiga, empat lima enam tujuh delapan sembilan sepuluh.";
+  const parts = phrases(text);
+  assert.equal(parts.join(" "), text);
+  assert.ok(parts.every((p) => p.length <= 30 && p.split(" ").length <= 5));
+});
+
+test("jadwal berurutan dan pas dengan durasi adegan", () => {
+  const list = schedule([{ speaker: "A", text: "halo semua." }, { speaker: "B", text: "iya, halo juga." }], 10);
+  assert.equal(list[0].from, 0);
+  assert.ok(Math.abs(list.at(-1)!.to - 10) < 1e-9);
+  for (let i = 1; i < list.length; i++) assert.equal(list[i].from, list[i - 1].to);
+});

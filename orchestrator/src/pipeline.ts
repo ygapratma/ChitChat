@@ -120,6 +120,17 @@ export class Orchestrator {
     }
   }
 
+  /** Catat hasil tahap produksi; status hanya maju bila diberikan. */
+  record(episode: string, event: string, detail: object, status?: Status) {
+    const state = this.state(episode);
+    const next = { assets_ready: "scripted", rendered: "assets_ready", qa_passed: "rendered" } as Record<string, Status>;
+    if (status && state.status !== status) {
+      if (state.status !== next[status]) throw new Error(`status ${state.status}; tidak bisa lompat ke ${status}`);
+      state.status = status;
+    }
+    this.save(episode, state, event, detail);
+  }
+
   reopen(episode: string, note: string): State {
     const state = this.state(episode);
     if (state.status === "published") throw new Error("episode terbit: pakai `orch correction`");
@@ -181,7 +192,7 @@ export class Orchestrator {
   }
 
   script(episode: string) {
-    const result = this.advance(episode, "script", ["researched", "failed:script", "scripted"], "scripted");
+    const result = this.advance(episode, "script", ["researched", "failed:script", "scripted", "assets_ready", "rendered", "qa_passed"], "scripted");
     if (!result.errors.length) {
       const dir = this.dir(episode);
       const script = this.read(join(dir, "script.json"), Script);

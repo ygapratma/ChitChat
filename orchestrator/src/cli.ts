@@ -2,12 +2,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Orchestrator, type Gate } from "./pipeline.ts";
+import { assets, qa, render } from "./produce.ts";
 
 const HELP = `orch new "<isu>"
 orch approve <episode> --gate topic|storyboard|final --by <nama> --note <catatan> [--sensitive-ok]
 orch research <episode>     validasi dossier.json
 orch script <episode>       validasi script.json, tulis storyboard.md
 orch validate <episode>     periksa tanpa mengubah status
+orch assets <episode>       siapkan gambar, SFX, musik; daftar yang kurang
+orch render <episode> [--draft]
+orch qa <episode> [--draft]
 orch status
 orch reject|reopen|correction <episode> --note <catatan>`;
 
@@ -15,7 +19,7 @@ function main(argv: string[]): number {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
-    options: { gate: { type: "string" }, by: { type: "string" }, note: { type: "string" }, "sensitive-ok": { type: "boolean" } },
+    options: { gate: { type: "string" }, by: { type: "string" }, note: { type: "string" }, "sensitive-ok": { type: "boolean" }, draft: { type: "boolean" } },
   });
   const [command, target] = positionals;
   const home = process.env.ORCH_HOME ?? join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -53,7 +57,20 @@ function main(argv: string[]): number {
     case "reject": console.log(orch.mark(need(), "rejected", values.note ?? "").status); return 0;
     case "correction": console.log(orch.mark(need(), "correction_needed", values.note ?? "").status); return 0;
     case "reopen": console.log(orch.reopen(need(), values.note ?? "").status); return 0;
-    case "scout": case "assets": case "render": case "qa":
+    case "assets": {
+      const result = assets(orch, need());
+      for (const m of result.missing) console.log(`KURANG ${m}`);
+      console.log(`${result.assets.length} aset, ${result.missing.length} kekurangan`);
+      return 0;
+    }
+    case "render": console.log(render(orch, need(), values.draft ?? false)); return 0;
+    case "qa": {
+      const result = qa(orch, need(), values.draft ?? false);
+      for (const [name, ok] of Object.entries(result.checks)) console.log(`${ok ? "OK    " : "GAGAL "} ${name}`);
+      console.log(`contact sheet: ${result.sheet}`);
+      return result.failed.length ? 1 : 0;
+    }
+    case "scout":
       console.error(`orch ${command}: belum dibangun (tahap berikutnya)`);
       return 2;
     default: console.log(HELP); return command ? 2 : 0;
