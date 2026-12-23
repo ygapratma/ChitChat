@@ -42,9 +42,11 @@ def active_rms(x):
     return float(np.sqrt((x[level > 0.02 * level.max()] ** 2).mean()))
 
 def pitch(x):
-    f, _, _ = librosa.pyin(librosa.resample(x, orig_sr=RATE, target_sr=16000), fmin=60, fmax=450, sr=16000)
+    f, _, _ = librosa.pyin(librosa.resample(x, orig_sr=RATE, target_sr=16000), fmin=60, fmax=700, sr=16000)
     f = f[~np.isnan(f)]
-    return float(np.median(f)) if len(f) else 0.0
+    if not len(f):
+        return 0.0, 0.0
+    return float(np.median(f)), float(12 * np.log2(np.percentile(f, 90) / np.percentile(f, 10)))
 
 def soften(x):
     x = librosa.effects.trim(x, top_db=38)[0].copy()
@@ -60,7 +62,7 @@ def reference(name):
         v = cfg["voices"][name]
         wav = tmp / f"{len(references)}.wav"
         ffmpeg(voices_path.parent / v["ref"], wav, "-ar", "16000", "-ac", "1")
-        references[name] = (str(wav), v["ref_text"], pitch(librosa.load(wav, sr=RATE)[0]))
+        references[name] = (str(wav), v["ref_text"], pitch(librosa.load(wav, sr=RATE)[0])[0])
     return references[name]
 
 def speak(name, text, direction=""):
@@ -70,17 +72,19 @@ def speak(name, text, direction=""):
     for take in range(cfg["takes"]):
         torch.manual_seed(cfg["seed"] + take)
         # arahan nada memakai timbre sampel saja; percobaan genap kembali ke tiruan penuh bila arahan meleset
-        guided = direction and take % 2 == 0
+        guided = direction and take != 1
         voice = dict(text=f"({direction}){text}") if guided else dict(text=text, prompt_wav_path=wav, prompt_text=ref_text)
         x = soften(np.asarray(engine.generate(**voice, reference_wav_path=wav, cfg_value=2.0, inference_timesteps=cfg.get("steps", 10)), dtype=np.float32))
         said, accent = listen(x)
         match = difflib.SequenceMatcher(None, plain(text), plain(said)).ratio()
         seconds = len(x) / RATE
-        off = abs(12 * np.log2(max(pitch(x), 1) / tone))
-        score = match + 0.5 * min(accent, 0.95) - 0.04 * max(0, off - 2) - 0.3 * max(0, seconds - limit)
+        middle, span = pitch(x)
+        off = abs(12 * np.log2(max(middle, 1) / tone))
+        # rentang nada kecil = datar dan kaku; di atas 9 semitone tidak menambah nilai
+        score = match + 0.4 * min(accent, 0.8) + 0.045 * min(span, 9) - 0.05 * max(0, off - 4) - 0.3 * max(0, seconds - limit) - 0.6 * max(0, len(plain(text)) * 0.05 - seconds)
         if best is None or score > best[0]:
-            best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "detik": round(seconds, 2)})
-        if best[2]["cocok"] >= 0.93 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 3:
+            best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "rentang": round(span, 1), "percobaan": take, "detik": round(seconds, 2)})
+        if best[2]["cocok"] >= 0.95 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 4 and 6.5 <= best[2]["rentang"] <= 14:
             break
     return best[1], best[2]
 

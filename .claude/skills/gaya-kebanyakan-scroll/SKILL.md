@@ -149,8 +149,8 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Dua tokoh dengan peran mirip wajib beda di siluet, bentuk wajah, rambut, warna baju, dan aksesori. Uji: kecilkan gambar sampai 100 px, tetap harus terbaca siapa.
 - Suara juga beda: selisih nada tengah minimal 3 semitone, dan warna suaranya berbeda. Ukur, jangan mengira-ngira.
 - Jangan mengubah nada atau tempo contoh suara secara digital (`rubberband`, pitch shift): semua hasil tiruannya jadi seperti robot. Kalau dua suara mirip, ganti contohnya. Mamak memakai suara asli dari aset pemilik.
-- Panggilan tidak boleh membingungkan: ibunya Gion selalu "Mamak"; "Bu" hanya untuk Bu Lastri.
-- Arahan nada tiap baris ada di `arah.json` episode; intonasi mengikuti maksud kalimat.
+- Panggilan tidak boleh membingungkan: tokoh utama bernama Tevin (dulu Gion; nama berkas lama masih memakai "gion"), temannya Dimas (dulu Tevin), ibunya selalu "Mamak"; "Bu" hanya untuk Bu Lastri.
+- Arahan nada tiap baris ada di `arah.json` episode; intonasi mengikuti maksud kalimat. `vo.py` memilih rekaman yang jelas sekaligus paling hidup nadanya; jangan memilih dari kejelasan saja.
 
 ## Aksi harus terlihat dan terdengar
 - Kejadian di naskah (mengetuk, membuka pintu, menutup telepon) diperagakan dan diberi bunyi tepat di saat kena, bukan hanya disebut.

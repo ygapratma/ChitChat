@@ -170,7 +170,7 @@ put(pizz(45, 0.2), cue["kena"], 4)
 put(pizz(44, 0.2), cue["kena"] + 0.22, 3.6)
 if "rahasia" in cue:
     # episode bersambung: senyum hilang, nada menggantung, lalu sentakan jenaka dan akor yang tidak selesai
-    playful(cue["kena"] + 0.9, cue["rahasia"] - 0.15, 0.9)
+    playful(cue["kena"] + 0.7, cue.get("senyap", cue["rahasia"] - 0.15), 0.9)
     long = cue["sambung"] - cue["rahasia"]
     for m in (45, 52):
         put(strings(m, long, 1.6, 0.4, 1100), cue["rahasia"] + 0.2, 0.6, 0, 0.6)
