@@ -70,7 +70,7 @@ def reference(name):
 
 def speak(name, text, direction=""):
     wav, ref_text, tone = reference(name)
-    limit = len(plain(text)) * 0.085 + 0.9
+    limit = len(plain(text)) * 0.085 + 0.6
     best = None
     for take in range(cfg["takes"]):
         torch.manual_seed(cfg["seed"] + take)
