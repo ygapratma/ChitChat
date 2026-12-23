@@ -150,7 +150,7 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Suara juga beda: selisih nada tengah minimal 3 semitone, dan warna suaranya berbeda. Ukur, jangan mengira-ngira.
 - Jangan mengubah nada atau tempo contoh suara secara digital (`rubberband`, pitch shift): semua hasil tiruannya jadi seperti robot. Kalau dua suara mirip, ganti contohnya. Mamak memakai suara asli dari aset pemilik.
 - Panggilan tidak boleh membingungkan: tokoh utama bernama Tevin (dulu Gion; nama berkas lama masih memakai "gion"), temannya Dimas (dulu Tevin), ibunya selalu "Mamak"; "Bu" hanya untuk Bu Lastri.
-- Arahan nada tiap baris ada di `arah.json` episode; intonasi mengikuti maksud kalimat. `vo.py` memilih rekaman yang jelas sekaligus paling hidup nadanya; jangan memilih dari kejelasan saja.
+- Arahan nada tiap baris ada di `arah.json` episode; intonasi mengikuti maksud kalimat. `vo.py` memilih rekaman yang jelas sekaligus paling hidup nadanya; jangan memilih dari kejelasan saja. Contoh suara harus bernada wajar untuk umur tokoh; cempreng berasal dari warna sengau, bukan dari nada setinggi anak kecil (di atas 330 Hz terdengar dobel).
 
 ## Aksi harus terlihat dan terdengar
 - Kejadian di naskah (mengetuk, membuka pintu, menutup telepon) diperagakan dan diberi bunyi tepat di saat kena, bukan hanya disebut.
@@ -169,3 +169,10 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 
 ## Beri waktu mencerna
 - Insert yang berisi tulisan penting untuk cerita (kartu, chat, surat) ditahan 3,5 detik atau lebih tanpa dialog, supaya penonton sempat membaca dan mencernanya.
+
+## Pemeriksaan sebelum render (wajib, arahan pemilik)
+Tujuannya render penuh cukup sekali. Pemeriksanya agen `pemeriksa-mutu` (`.claude/agents/`), bukan pembuat adegannya.
+1. Setelah VO jadi: `cek_suara.py`, lalu pemeriksa menilai intonasi, tanda baca, dan mutu suara. Ulang hanya kalimat yang gagal.
+2. Setelah adegan disusun: buat potongan gambar tiap shot (`remotion still`), lalu pemeriksa menilai konsistensi karakter, ekspresi, dan teks layar.
+3. Render penuh hanya bila keduanya LOLOS. Laporkan ke pemilik apa yang tidak bisa dinilai tanpa telinga.
+

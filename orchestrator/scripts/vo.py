@@ -45,8 +45,11 @@ def pitch(x):
     f, _, _ = librosa.pyin(librosa.resample(x, orig_sr=RATE, target_sr=16000), fmin=60, fmax=700, sr=16000)
     f = f[~np.isnan(f)]
     if not len(f):
-        return 0.0, 0.0
-    return float(np.median(f)), float(12 * np.log2(np.percentile(f, 90) / np.percentile(f, 10)))
+        return 0.0, 0.0, 0.0
+    step = np.abs(12 * np.log2(f[1:] / f[:-1]))
+    # lompatan seketika di atas 7 semitone: suara pecah atau terdengar dobel
+    broken = float(100 * (step > 7).mean()) if len(step) else 0.0
+    return float(np.median(f)), float(12 * np.log2(np.percentile(f, 90) / np.percentile(f, 10))), broken
 
 def soften(x):
     x = librosa.effects.trim(x, top_db=38)[0].copy()
@@ -78,13 +81,13 @@ def speak(name, text, direction=""):
         said, accent = listen(x)
         match = difflib.SequenceMatcher(None, plain(text), plain(said)).ratio()
         seconds = len(x) / RATE
-        middle, span = pitch(x)
+        middle, span, broken = pitch(x)
         off = abs(12 * np.log2(max(middle, 1) / tone))
         # rentang nada kecil = datar dan kaku; di atas 9 semitone tidak menambah nilai
-        score = match + 0.4 * min(accent, 0.8) + 0.045 * min(span, 9) - 0.05 * max(0, off - 4) - 0.3 * max(0, seconds - limit) - 0.6 * max(0, len(plain(text)) * 0.05 - seconds)
+        score = match + 0.4 * min(accent, 0.8) + 0.045 * min(span, 9) - 0.05 * max(0, off - 4) - 0.1 * max(0, broken - 1) - 0.3 * max(0, seconds - limit) - 0.6 * max(0, len(plain(text)) * 0.05 - seconds)
         if best is None or score > best[0]:
-            best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "rentang": round(span, 1), "percobaan": take, "detik": round(seconds, 2)})
-        if best[2]["cocok"] >= 0.95 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 4 and 6.5 <= best[2]["rentang"] <= 14:
+            best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "rentang": round(span, 1), "lompat": round(broken, 1), "percobaan": take, "detik": round(seconds, 2)})
+        if best[2]["cocok"] >= 0.95 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 4 and best[2]["lompat"] <= 1.5 and 6.5 <= best[2]["rentang"] <= 14:
             break
     return best[1], best[2]
 
@@ -93,7 +96,7 @@ def save(path, x):
     sf.write(tmp / "line.wav", x / max(1.0, np.abs(x).max()), RATE)
     ffmpeg(tmp / "line.wav", path, "-af", "highpass=f=70,deesser=i=0.35,alimiter=limit=0.84:level=false", "-ar", "48000", "-b:a", "192k")
 
-# arahan nada per baris, mis. {"S0-1": "cemas, suara keras"}
+# arahan nada per baris, mis. {"S0-1": "cemas, suara keras"} atau {"S5-7": {"arah": "...", "ucap": "teks dengan jeda ditulis ..."}}
 directions = json.loads((ep / "arah.json").read_text()) if (ep / "arah.json").exists() else {}
 record = out / "source.json"
 done = json.loads(record.read_text()).get("lines", {}) if record.exists() else {}
@@ -103,14 +106,16 @@ for scene in script["scenes"]:
         text = line["text"]
         for word, sound in cfg["pronounce"].items():
             text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", sound, text, flags=re.I)
+        note = directions.get(key, "")
+        note = note if isinstance(note, dict) else {"arah": note}
+        direction, spoken = note.get("arah", ""), note.get("ucap")
         text = text.lstrip('. ')
         text = text[0].upper() + text[1:]
-        if done.get(key, {}).get("teks") == text and done[key]["pembicara"] == line["speaker"] and done[key].get("arah", "") == directions.get(key, "") and (out / f"{key}.mp3").exists():
+        if done.get(key, {}).get("teks") == text and done[key]["pembicara"] == line["speaker"] and done[key].get("arah", "") == direction and done[key].get("ucap") == spoken and (out / f"{key}.mp3").exists():
             continue
-        direction = directions.get(key, "")
-        x, check = speak(line["speaker"], text, direction)
+        x, check = speak(line["speaker"], spoken or text, direction)
         save(out / f"{key}.mp3", x)
-        done[key] = {"pembicara": line["speaker"], "teks": text, "arah": direction, **check}
+        done[key] = {"pembicara": line["speaker"], "teks": text, "arah": direction, "ucap": spoken, **check}
         record.write_text(json.dumps({"source": "VoxCPM2 meniru sampel suara karakter milik pemilik", "license": "Apache-2.0; sampel milik pemilik",
                                       "temporary": True, "lines": done}, ensure_ascii=False, indent=1))
         print("BARIS", key, json.dumps(done[key], ensure_ascii=False), flush=True)

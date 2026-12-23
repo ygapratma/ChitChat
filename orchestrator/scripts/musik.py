@@ -165,12 +165,14 @@ for m in (48, 55, 64):
     put(piano(m, 3, 0.8), cue["reda"], 0.7, 0, 0.6)
 
 # 6. Penutup: jenaka lagi, sekali kena di "belum", lalu akor hangat
-playful(cue["jenaka"], cue["kena"] - 0.5, 0.8)
-put(pizz(45, 0.2), cue["kena"], 4)
-put(pizz(44, 0.2), cue["kena"] + 0.22, 3.6)
+if "kena" in cue:
+    playful(cue["jenaka"], cue["kena"] - 0.5, 0.8)
+    put(pizz(45, 0.2), cue["kena"], 4)
+    put(pizz(44, 0.2), cue["kena"] + 0.22, 3.6)
 if "rahasia" in cue:
     # episode bersambung: senyum hilang, nada menggantung, lalu sentakan jenaka dan akor yang tidak selesai
-    playful(cue["kena"] + 0.7, cue.get("senyap", cue["rahasia"] - 0.15), 0.9)
+    if "kena" in cue:
+        playful(cue["kena"] + 0.7, cue.get("senyap", cue["rahasia"] - 0.15), 0.9)
     long = cue["sambung"] - cue["rahasia"]
     for m in (45, 52):
         put(strings(m, long, 1.6, 0.4, 1100), cue["rahasia"] + 0.2, 0.6, 0, 0.6)
