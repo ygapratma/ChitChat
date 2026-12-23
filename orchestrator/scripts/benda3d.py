@@ -272,7 +272,7 @@ def teras(angle=0.0):
         leaf.append(box((-0.95, 1.43, dz), (0.6, 0.03, 0.66), wood("panel", (0.24, 0.115, 0.05)), bevel=0.02))
     for dx in (-0.47, 0.47):
         box((-0.95 + dx, 1.46, 1.08), (0.09, 0.1, 2.2), wood("kusen", (0.2, 0.09, 0.04)))
-    box((-0.95, 1.46, 2.16), (1.03, 0.1, 0.09), wood("kusen", (0.2, 0.09, 0.04)))
+    box((-0.95, 1.455, 2.165), (1.04, 0.1, 0.09), wood("kusen", (0.2, 0.09, 0.04)))
     leaf.append(cyl((-0.64, 1.38, 1.0), 0.03, 0.05, mat("gagang", (0.75, 0.6, 0.3), 0.25, metal=1), (math.pi / 2, 0, 0)))
     hinge = Matrix.Translation((-1.38, 1.5, 0)) @ Matrix.Rotation(math.radians(angle), 4, "Z") @ Matrix.Translation((1.38, -1.5, 0))
     bpy.context.view_layer.update()
@@ -465,7 +465,8 @@ def insert_obat():
     cyl((0.055, 0.06, 0.062), 0.0315, 0.001, mat("teh", (0.28, 0.07, 0.015), 0.04, coat=1))
     body, tip = mat("termometer", (0.9, 0.92, 0.94), 0.25, coat=0.6), mat("ujung", (0.7, 0.7, 0.72), 0.2, metal=1)
     tube([(-0.12, 0.075, 0.007), (-0.05, 0.095, 0.007), (0.0, 0.11, 0.007)], 0.006, body)
-    tube([(0.0, 0.11, 0.007), (0.025, 0.117, 0.007)], 0.0028, tip)
+    tube([(0.0, 0.11, 0.007), (0.01, 0.113, 0.007)], 0.0045, tip)
+    tube([(-0.128, 0.0727, 0.007), (-0.112, 0.0775, 0.007)], 0.0072, mat("tombol", (0.1, 0.4, 0.65), 0.3, coat=0.6))
     box((-0.075, 0.088, 0.0125), (0.03, 0.007, 0.002), mat("layar", (0.35, 0.45, 0.35), 0.2), (0, 0, 0.28), 0.0005)
     cloth((-0.02, 0.24, 0.17), 0.5, 0.17, mat("handuk", (0.45, 0.6, 0.62), 1, 0.6, 160, vary=0.2), 3, 0.02)
     camera((0.0, -0.50, 0.38), (0.0, -0.01, 0.02), 50, 3.5, (0.0, -0.01, 0.01))
@@ -487,15 +488,15 @@ def insert_kontrol():
     """Rahasia Mamak di meja dapur: kartu kontrol, kantong obat, strip obat."""
     table()
     textured(0.15, 0.2, "kontrol.png", (-0.035, -0.02, 0.003), (0, 0, 0.12), rough=0.7, curl=0.004)
-    textured(0.12, 0.15, "kantong.png", (0.085, 0.075, 0.008), (0, 0, -0.28), 0.006, 0.002, 0.3)
+    textured(0.12, 0.15, "kantong.png", (0.085, 0.075, 0.008), (0, 0, -0.28), 0.006, 0.0004, 0.45)
     foil = mat("foil", (0.82, 0.82, 0.84), 0.28, 0.35, 90, metal=0.9)
-    box((0.085, -0.085, 0.004), (0.11, 0.045, 0.003), foil, (0, 0, -0.5), 0.001)
+    box((0.098, -0.1, 0.004), (0.11, 0.045, 0.003), foil, (0, 0, -0.5), 0.001)
     c, sn = math.cos(-0.5), math.sin(-0.5)
     for i in range(5):
         for j in range(2):
             m = mat("pil", (0.9, 0.55, 0.5), 0.25, coat=1)
             x, y = (i - 2) * 0.02, (j - 0.5) * 0.02
-            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.007, location=(0.085 + x * c - y * sn, -0.085 + x * sn + y * c, 0.0055))
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.007, location=(0.098 + x * c - y * sn, -0.1 + x * sn + y * c, 0.0055))
             bpy.context.object.scale = (1, 1, 0.55)
             done(bpy.context.object, m, True)
     camera((0.0, -0.49, 0.53), (0.002, -0.005, 0.0), 50, 4, (-0.03, -0.02, 0.01))
