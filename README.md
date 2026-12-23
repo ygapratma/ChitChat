@@ -21,4 +21,17 @@ npx remotion still src/index.tsx SafeZoneCheck out/safe-zone-check.png
 - `studio/scripts/setup-skills.sh`: skill Remotion dan Cinetic v3, commit dipin.
 - `studio/public/private/`: tempat aset privat, diabaikan git.
 
+## Orchestrator (Tahap 1-2)
+```bash
+cd orchestrator
+npm ci
+npm test
+npm run orch
+```
+Alur: `new`, isi `topic.json`, `approve --gate topic`, isi `dossier.json`, `research`, isi `script.json`, `script`, `approve --gate storyboard`. Skema ada di `templates/`.
+
+`episodes/` dan `characters/` diabaikan git. Simpan salinannya di luar repo.
+
+Validator hanya memeriksa teks dan struktur: kutipan sumber dan gambar tetap diperiksa manusia.
+
 Lisensi Remotion: https://www.remotion.dev/docs/license

@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "episode": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "track": {
+      "type": "string",
+      "enum": [
+        "ringan",
+        "sensitif"
+      ]
+    },
+    "duration_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "ai_label": {
+      "type": "boolean",
+      "const": true
+    },
+    "music": {
+      "type": "string",
+      "minLength": 1
+    },
+    "callbacks": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "scenes": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "beat": {
+            "type": "string",
+            "enum": [
+              "hook",
+              "konflik",
+              "fakta",
+              "penutup"
+            ]
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1
+          },
+          "visible": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "expression": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "outfit": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "expression",
+                "outfit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on_screen_text": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "source_on_screen": {
+            "default": "",
+            "type": "string"
+          },
+          "sfx": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "speaker": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "cerita",
+                    "lelucon",
+                    "klaim",
+                    "fakta",
+                    "belum_jelas"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "refs": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "speaker",
+                "kind",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "start",
+          "end",
+          "beat",
+          "location",
+          "visible",
+          "action",
+          "lines"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "captions": {
+      "type": "object",
+      "properties": {
+        "instagram": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tiktok": {
+          "type": "string",
+          "minLength": 1
+        },
+        "youtube": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "instagram",
+        "tiktok",
+        "youtube"
+      ],
+      "additionalProperties": false
+    },
+    "pinned_comment": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "episode",
+    "title",
+    "track",
+    "duration_s",
+    "ai_label",
+    "music",
+    "scenes",
+    "captions",
+    "pinned_comment"
+  ],
+  "additionalProperties": false
+}

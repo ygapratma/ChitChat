@@ -1,0 +1,11 @@
+{
+  "sensitive_threshold": 6,
+  "sensitive_keywords": ["meninggal", "tewas", "jenazah", "korban", "bunuh", "tersangka", "polisi", "pidana", "senpi", "pelecehan", "anak di bawah umur", "agama", "suku", "ras"],
+  "forbidden_in_sensitive": ["pelaku", "pembunuh", "penjahat", "terbukti bersalah"],
+  "credible_domains": ["cnnindonesia.com", "idntimes.com", "liputan6.com", "kompas.com", "detik.com", "antaranews.com", "tempo.co", "rri.co.id", "kemnaker.go.id", "bmkg.go.id", "polri.go.id"],
+  "trend_max_age_days": 14,
+  "duration_s": { "min": 60, "max": 90 },
+  "hook_max_s": 3,
+  "fact_window_s": { "from": 35, "to": 60 },
+  "max_words_per_second": 2.6
+}

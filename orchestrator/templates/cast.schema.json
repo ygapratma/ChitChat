@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "narrator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "max_per_scene": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "voices_approved": {
+      "type": "boolean"
+    },
+    "characters": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "voice_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "voice_only": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sheet_approved": {
+            "type": "boolean"
+          },
+          "expressions": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "outfits": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "forbidden_terms": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "locked_files": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "voice_id",
+          "sheet_approved"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "narrator",
+    "max_per_scene",
+    "voices_approved",
+    "characters"
+  ],
+  "additionalProperties": false
+}
