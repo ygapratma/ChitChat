@@ -166,3 +166,6 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Komposisi `Cover` (1080x1920), data per episode di `sampul.py` milik episode (privat).
 - Dua wajah besar dengan ekspresi berlawanan, judul dua kata berwarna kuning, satu kalimat pancingan, nama seri, dan nomor episode. Susunan ini tetap untuk semua episode supaya profil terlihat rapi.
 - Semua yang penting ada di y 300-1650 agar utuh saat dipotong 3:4. Uji pada lebar 200 px. Jangan membocorkan akhir cerita.
+
+## Beri waktu mencerna
+- Insert yang berisi tulisan penting untuk cerita (kartu, chat, surat) ditahan 3,5 detik atau lebih tanpa dialog, supaya penonton sempat membaca dan mencernanya.
