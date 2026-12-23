@@ -10,7 +10,7 @@ export type Look = {
   /** tambahan bukaan mata; Gion 0 karena selalu mengantuk */ awake?: number;
   skin: string; skinDark: string; lidColor: string; lash: string; iris: string; browColor: string; lip: string;
   eyes: { left: Point; right: Point; rx: number; ry: number }; brow: { dy: number; length: number; width: number };
-  nose: string; mouth: { at: Point; width: number };
+  nose: string; /** tinggi poros hidung saat menoleh; isi dengan y hidung supaya bergeser searah mulut */ nosePivot?: number; mouth: { at: Point; width: number };
   arm: { left: Point; right: Point; upper: number; lower: number; width: number; sleeve: string; sleeveDark: string; cuff: string; sleeveTo: number };
   /** seberapa bebas rambut depan mengayun, 0..1 */ loose: number;
   /** kumis ikut bentuk dan gerak bibir */ moustache?: { color: string; light: string; width: number };
@@ -228,7 +228,7 @@ const Moustache = ({ look, face, lips, center, squeeze }: { look: Look; face: Fa
   const w = (width / 2) * (1 + face.smile * 0.07);
   const tip = -face.smile * 13;
   return (
-    <g transform={`translate(${center[0]} ${center[1] - 34 - open * 7}) scale(${squeeze} 1)`}>
+    <g transform={`translate(${center[0]} ${center[1] - 20 - open * 9}) scale(${squeeze} 1)`}>
       <path d={`M0 -13 Q${-w * 0.5} -21 ${-w} ${13 + tip} Q${-w * 0.55} ${21 + tip * 0.35} 0 9 Q${w * 0.55} ${21 + tip * 0.35} ${w} ${13 + tip} Q${w * 0.5} -21 0 -13Z`} fill={color} />
       <path d={`M${-w * 0.16} -7 Q${-w * 0.5} -8 ${-w * 0.78} ${8 + tip * 0.8} M${w * 0.16} -7 Q${w * 0.5} -8 ${w * 0.78} ${8 + tip * 0.8}`} stroke={light} strokeWidth="4" strokeLinecap="round" fill="none" />
     </g>
@@ -285,9 +285,9 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
           {look.eyeMarks ? [left, right].map((eye, i) => <g key={i} transform={`translate(${eye.at[0]} ${eye.at[1]}) scale(${eye.squeeze} 1)`}><Svg html={i ? look.eyeMarks!.right : look.eyeMarks!.left} /></g>) : null}
           <Eye look={look} c={left.at} face={face} side={-1} squeeze={left.squeeze} />
           <Eye look={look} c={right.at} face={face} side={1} squeeze={right.squeeze} />
-          <g transform={`translate(${nose.at[0]} ${pose.nod * 17}) skewX(${-turn * 7}) scale(${1 - Math.abs(turn) * 0.1} 1) translate(-300 0)`}><Svg html={look.nose} /></g>
+          <g transform={`translate(${nose.at[0]} ${pose.nod * 17 + (look.nosePivot ?? 0)}) skewX(${-turn * 7}) scale(${1 - Math.abs(turn) * 0.1} 1) translate(-300 ${-(look.nosePivot ?? 0)})`}><Svg html={look.nose} /></g>
           <Mouth look={look} face={face} lips={lips} center={[mouth.at[0], mouth.at[1] + jaw * 0.6]} squeeze={mouth.squeeze} />
-          <Moustache look={look} face={face} lips={lips} center={mouth.at} squeeze={mouth.squeeze} />
+          <Moustache look={look} face={face} lips={lips} center={[mouth.at[0], mouth.at[1] + jaw * 0.6]} squeeze={mouth.squeeze} />
           <g transform={`translate(${300 + turn * 9} ${330 + pose.nod * 7}) skewX(${-state.hair * 0.9 * look.loose}) scale(${1.05 - look.loose * 0.05} ${1 - Math.abs(state.hair) * 0.002}) translate(-300 -330)`}><Svg html={look.hair} /></g>
           {brow(left, -1)}{brow(right, 1)}
           {look.glasses ? <g fill={look.glasses.lens} stroke={look.glasses.color} strokeWidth="8" strokeLinejoin="round">
