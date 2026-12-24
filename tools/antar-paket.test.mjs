@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -59,4 +61,51 @@ test("video episode seri di bawah 60 detik ditolak", () => {
   const { status, stderr } = periksa(dir);
   assert.equal(status, 1);
   assert.match(stderr, /60-90 detik/);
+});
+
+test("unggah ke Drive: folder dibuat sekali, meta.json terakhir, gagal dibersihkan", async () => {
+  const { main } = createRequire(import.meta.url)(skrip);
+  const folder = new Map();
+  const unggahan = [];
+  const dibuang = [];
+  let rusak = false;
+  let berikut;
+  const jawab = (badan, header = {}) => new Response(JSON.stringify(badan), { headers: header });
+  const asli = globalThis.fetch;
+  globalThis.fetch = async (url, { method = "GET", body } = {}) => {
+    const u = new URL(url);
+    if (u.hostname === "oauth2.googleapis.com") return jawab({ access_token: "t" });
+    if (u.pathname === "/sesi") {
+      unggahan.push(berikut);
+      return jawab({ md5Checksum: rusak ? "x" : createHash("md5").update(body).digest("hex") });
+    }
+    if (u.pathname.startsWith("/upload/")) {
+      berikut = JSON.parse(body).name;
+      return jawab({}, { location: "https://www.googleapis.com/sesi" });
+    }
+    if (method === "PATCH") { dibuang.push(u.pathname.split("/").at(-1)); return jawab({}); }
+    if (method === "POST") {
+      const id = `id${folder.size + 1}`;
+      folder.set(id, JSON.parse(body));
+      return jawab({ id });
+    }
+    const q = u.searchParams.get("q");
+    if (!q) return jawab({ trashed: false });
+    const induk = /'(\w+)' in parents/.exec(q)?.[1];
+    return jawab({ files: induk ? [...folder].filter(([, f]) => f.parents?.[0] === induk).map(([id, f]) => ({ id, name: f.name })) : [] });
+  };
+  Object.assign(process.env, { DRIVE_CLIENT_ID: "a", DRIVE_CLIENT_SECRET: "b", DRIVE_REFRESH_TOKEN: "c", ANTAR_CONFIG: join(kerja, "cfg.json") });
+  try {
+    const dir = paket("2027-01-06-drive");
+    await main(["antar", dir]);
+    await main(["antar", dir]);
+    assert.deepEqual([...folder.values()].map((f) => f.name),
+      ["cemmana-kotak-masuk", "laporan-sesi", "2027-01-06-drive", "2027-01-06-drive-v2"]);
+    assert.equal(unggahan[3], "2027-01-06-drive-meta.json");
+    rusak = true;
+    await assert.rejects(main(["antar", dir]), /berbeda dari berkas lokal/);
+    assert.deepEqual(dibuang, ["id5"]);
+  } finally {
+    globalThis.fetch = asli;
+  }
 });
