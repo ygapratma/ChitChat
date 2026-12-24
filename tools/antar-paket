@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+"use strict";
+// Mengantar paket tayang ke Google Drive. Petunjuk: tools/README.md
+const { execFileSync, spawnSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const AKAR = path.join(__dirname, "..", "paket-tayang");
+const BATAS_VIDEO = 100e6;
+const BAGIAN = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube Shorts", tiktok: "TikTok" };
+const NAMA_PAKET = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*$/;
+const RAHASIA = /ghp_\w{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY/;
+
+const PAKAI = `Pakai:
+  antar-paket periksa <folder>
+  antar-paket antar <folder>
+  antar-paket batch <YYYY-MM-DD>
+  antar-paket uji
+  antar-paket laporan <YYYY-MM-DD-HHmm-laporan-sesi.md>
+  antar-paket bersih [--hari 14] [--hapus]`;
+
+function media(file) {
+  const hasil = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0",
+    "-show_entries", "stream=codec_name,width,height:format=duration", "-of", "json", file], { encoding: "utf8" }));
+  const v = hasil.streams[0];
+  if (!v) throw new Error("tidak ada gambar di dalamnya");
+  return { codec: v.codec_name, ukuran: `${v.width}x${v.height}`, durasi: Number(hasil.format.duration) };
+}
+
+// Teks penutup caption tanpa baris pelengkap, tagar, dan emoji di ujung.
+function penutup(isi) {
+  const baris = isi.split("\n").map((b) => b.trim())
+    .filter((b) => b && !/^(komentar pin|sumber|judul)\s*:/i.test(b) && !/^([-*]\s*)?https?:\/\/\S+$/.test(b) && !/^(#[\p{L}\p{N}_]+\s*)+$/u.test(b));
+  return (baris.at(-1) ?? "").replace(/(\s|#[\p{L}\p{N}_]+|\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|[*_"”])+$/u, "");
+}
+
+function periksaCaption(teks, platform, salah, ingat) {
+  const bagian = new Map();
+  for (const potong of teks.split(/^## +/m).slice(1)) {
+    const [judul, ...isi] = potong.split("\n");
+    if (bagian.has(judul.trim())) salah(`caption.md: bagian "${judul.trim()}" dobel`);
+    bagian.set(judul.trim(), isi.join("\n"));
+  }
+  const wajib = platform.map((p) => BAGIAN[p]);
+  for (const nama of wajib) if (!bagian.has(nama)) salah(`caption.md: bagian "## ${nama}" tidak ada`);
+  for (const nama of bagian.keys()) if (!wajib.includes(nama)) salah(`caption.md: bagian "## ${nama}" tidak termasuk platform yang dipilih`);
+  for (const nama of wajib.filter((n) => bagian.has(n))) {
+    let isi = bagian.get(nama);
+    if (nama === BAGIAN.youtube) {
+      const judul = /^Judul:[ \t]*(.+)$/m.exec(isi)?.[1].trim();
+      if (!judul) salah("caption.md: YouTube Shorts butuh baris \"Judul: ...\"");
+      else if ([...judul].length > 70) salah(`caption.md: judul YouTube ${[...judul].length} karakter, maksimal sekitar 60`);
+      else if ([...judul].length > 60) ingat(`judul YouTube ${[...judul].length} karakter`);
+      const deskripsi = /^Deskripsi:([\s\S]*)/m.exec(isi)?.[1];
+      if (!deskripsi?.trim()) salah("caption.md: YouTube Shorts butuh \"Deskripsi:\"");
+      isi = deskripsi ?? "";
+    }
+    if (!penutup(isi).endsWith("?")) salah(`caption.md: caption ${nama} tidak ditutup pertanyaan`);
+  }
+  if (!/^Komentar pin:[ \t]*\S/im.test(teks)) salah("caption.md: tidak ada baris \"Komentar pin: ...\"");
+}
+
+/** Memeriksa satu folder paket; mengembalikan daftar asset yang akan diunggah. */
+function periksa(folder) {
+  const dir = path.resolve(folder);
+  const nama = path.basename(dir);
+  const galat = [];
+  const peringatan = [];
+  const salah = (p) => galat.push(p);
+  const ingat = (p) => peringatan.push(p);
+  const gagal = () => { throw new Error(`Paket ${nama} ditolak:\n- ${galat.join("\n- ")}`); };
+
+  if (!NAMA_PAKET.test(nama)) salah("nama folder harus YYYY-MM-DD-judul-singkat (huruf kecil, angka, tanda hubung)");
+  const isi = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !e.name.startsWith("."));
+  for (const e of isi) if (!e.isFile()) salah(`${e.name}: harus berkas biasa, bukan folder atau tautan`);
+  const ada = isi.filter((e) => e.isFile()).map((e) => e.name);
+  for (const wajib of ["meta.json", "caption.md"]) if (!ada.includes(wajib)) salah(`${wajib} tidak ada`);
+  if (galat.length) gagal();
+
+  let meta;
+  const metaTeks = fs.readFileSync(path.join(dir, "meta.json"), "utf8");
+  try { meta = JSON.parse(metaTeks); } catch (e) { salah(`meta.json rusak: ${e.message}`); gagal(); }
+  const caption = fs.readFileSync(path.join(dir, "caption.md"), "utf8").replace(/\r\n/g, "\n");
+  if (RAHASIA.test(metaTeks + caption)) salah("ada teks yang mirip token atau kunci rahasia");
+
+  const teks = (v) => typeof v === "string" && v.trim() !== "";
+  if (!teks(meta.judul)) salah("meta.json: judul kosong");
+  if (!["video", "gambar", "carousel"].includes(meta.jenis)) salah("meta.json: jenis harus video, gambar, atau carousel");
+  const platform = Array.isArray(meta.platform) ? meta.platform : [];
+  if (!platform.length || platform.some((p) => !Object.hasOwn(BAGIAN, p)) || new Set(platform).size !== platform.length)
+    salah(`meta.json: platform harus daftar tanpa dobel dari ${Object.keys(BAGIAN).join(", ")}`);
+  if (meta.jenis !== "video" && platform.includes("youtube")) salah("meta.json: YouTube Shorts hanya untuk video");
+  const jadwal = meta.jadwal_usulan;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?\+07:00$/.test(jadwal ?? "") || Number.isNaN(Date.parse(jadwal)))
+    salah("meta.json: jadwal_usulan harus ISO 8601 dengan +07:00");
+  const seri = meta.seri !== undefined;
+  if (seri && !teks(meta.seri)) salah("meta.json: seri kosong");
+  if (typeof meta.label_ai !== "boolean") salah("meta.json: label_ai harus true atau false");
+  else if (seri && !meta.label_ai) salah("meta.json: konten seri wajib label_ai true");
+  if (!Array.isArray(meta.sumber_fakta) || !meta.sumber_fakta.every(teks)) salah("meta.json: sumber_fakta harus daftar (boleh kosong)");
+  else {
+    if (meta.penjernih && !meta.sumber_fakta.length) salah("meta.json: konten penjernih wajib punya sumber_fakta");
+    for (const s of meta.sumber_fakta) if (!caption.includes(s)) salah(`caption.md: sumber belum dicantumkan: ${s}`);
+  }
+  if (!teks(meta.catatan_qa)) salah("meta.json: catatan_qa kosong");
+  periksaCaption(caption, platform.filter((p) => Object.hasOwn(BAGIAN, p)), salah, ingat);
+
+  const nomor = ada.filter((f) => f.startsWith(`${nama}-`) && /^\d{2}\.jpg$/.test(f.slice(nama.length + 1))).sort();
+  let berkas = [];
+  if (meta.jenis === "video") berkas = [`${nama}-final.mp4`, `${nama}-cover.jpg`];
+  if (meta.jenis === "gambar") berkas = [`${nama}-01.jpg`];
+  if (meta.jenis === "carousel") {
+    berkas = nomor;
+    if (nomor.length < 2 || nomor.length > 10) salah(`carousel butuh 2-10 gambar bernama ${nama}-01.jpg, -02.jpg, dan seterusnya`);
+    else if (nomor.some((f, i) => f !== `${nama}-${String(i + 1).padStart(2, "0")}.jpg`)) salah("nomor gambar carousel harus urut dari 01");
+  }
+  for (const f of berkas) if (!ada.includes(f)) salah(`${f} tidak ada`);
+  for (const f of ada) if (![...berkas, "meta.json", "caption.md"].includes(f)) salah(`${f} tidak seharusnya ada`);
+
+  for (const f of berkas.filter((b) => ada.includes(b))) {
+    let info;
+    try { info = media(path.join(dir, f)); } catch { salah(`${f}: tidak bisa dibaca`); continue; }
+    if (f.endsWith(".mp4")) {
+      const besar = fs.statSync(path.join(dir, f)).size;
+      if (info.ukuran !== "1080x1920") salah(`${f}: ${info.ukuran}, harus 1080x1920`);
+      if (info.codec !== "h264") salah(`${f}: codec ${info.codec}, harus h264`);
+      if (besar >= BATAS_VIDEO) salah(`${f}: ${(besar / 1e6).toFixed(1)} MB, harus di bawah 100 MB`);
+      if (besar < 15e6 || besar > 35e6) ingat(`${f}: ${(besar / 1e6).toFixed(1)} MB, di luar target 15-35 MB`);
+      if (!(Math.abs(meta.durasi_detik - info.durasi) <= 0.5)) salah(`meta.json: durasi_detik ${meta.durasi_detik}, video ${info.durasi.toFixed(1)} detik`);
+      if (seri && (info.durasi < 60 || info.durasi > 90)) salah(`episode seri harus 60-90 detik, ini ${info.durasi.toFixed(1)}`);
+    } else {
+      const boleh = meta.jenis === "video" ? ["1080x1920"] : ["1080x1920", "1080x1350", "1080x1080"];
+      if (info.codec !== "mjpeg") salah(`${f}: bukan JPEG`);
+      if (!boleh.includes(info.ukuran)) salah(`${f}: ${info.ukuran}, harus ${boleh.join(" atau ")}`);
+    }
+  }
+  if (galat.length) gagal();
+
+  const asset = [
+    ...berkas.map((f) => ({ file: path.join(dir, f), nama: f })),
+    ...["caption.md", "meta.json"].map((f) => ({ file: path.join(dir, f), nama: `${nama}-${f}` })),
+  ];
+  return { nama, judul: meta.judul, asset, peringatan };
+}
+
+// ---- Google Drive (scope drive.file: hanya berkas buatan aplikasi ini yang terlihat) ----
+
+const DRIVE = "https://www.googleapis.com/drive/v3/files";
+const UNGGAH = "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum";
+const FOLDER = "application/vnd.google-apps.folder";
+const konfigurasi = () => process.env.ANTAR_CONFIG ?? path.join(__dirname, "antar-paket.config.json");
+let token;
+
+async function minta(url, opsi = {}) {
+  const res = await fetch(url, { ...opsi, headers: { ...(token && { authorization: `Bearer ${token}` }), ...opsi.headers } });
+  if (!res.ok) throw new Error(`Drive menolak (HTTP ${res.status}): ${(await res.text()).slice(0, 400)}`);
+  return res;
+}
+
+async function masuk() {
+  const nama = ["DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN"];
+  const kosong = nama.filter((n) => !process.env[n]);
+  if (kosong.length) throw new Error(`environment variable belum ada: ${kosong.join(", ")}`);
+  const [client_id, client_secret, refresh_token] = nama.map((n) => process.env[n]);
+  token = undefined;
+  const res = await minta("https://oauth2.googleapis.com/token", {
+    method: "POST", body: new URLSearchParams({ client_id, client_secret, refresh_token, grant_type: "refresh_token" }),
+  });
+  token = (await res.json()).access_token;
+}
+
+async function cari(q) {
+  const semua = [];
+  let lanjut = "";
+  do {
+    const p = new URLSearchParams({ q: `${q} and trashed=false`, pageSize: "1000", fields: "nextPageToken,files(id,name,createdTime)" });
+    if (lanjut) p.set("pageToken", lanjut);
+    const hasil = await (await minta(`${DRIVE}?${p}`)).json();
+    semua.push(...hasil.files);
+    lanjut = hasil.nextPageToken;
+  } while (lanjut);
+  return semua;
+}
+
+async function buatFolder(name, induk, peran) {
+  const body = { name, mimeType: FOLDER, appProperties: { antar_paket: peran }, ...(induk && { parents: [induk] }) };
+  const res = await minta(`${DRIVE}?fields=id`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return (await res.json()).id;
+}
+
+const tandai = (peran) => `appProperties has { key='antar_paket' and value='${peran}' }`;
+
+// Id dari konfigurasi dipakai apa adanya; kalau belum tercatat, cari dulu sebelum membuat.
+async function folderTetap(cfg, kunci, name, induk, peran) {
+  if (cfg[kunci]) {
+    const f = await (await minta(`${DRIVE}/${cfg[kunci]}?fields=trashed`)).json();
+    if (f.trashed) throw new Error(`folder ${name} (${cfg[kunci]}) ada di Sampah Drive; pulihkan dulu`);
+    return;
+  }
+  cfg[kunci] = (await cari(tandai(peran)))[0]?.id ?? await buatFolder(name, induk, peran);
+  fs.writeFileSync(konfigurasi(), JSON.stringify(cfg, null, 2) + "\n");
+  console.log(`Folder ${name} dicatat di ${path.basename(konfigurasi())}; commit berkas itu.`);
+}
+
+async function kotakMasuk() {
+  await masuk();
+  const cfg = fs.existsSync(konfigurasi()) ? JSON.parse(fs.readFileSync(konfigurasi(), "utf8")) : {};
+  await folderTetap(cfg, "folder_id", "cemmana-kotak-masuk", undefined, "akar");
+  await folderTetap(cfg, "folder_laporan_id", "laporan-sesi", cfg.folder_id, "laporan");
+  console.log(`Id folder kotak masuk: ${cfg.folder_id} (laporan-sesi: ${cfg.folder_laporan_id})`);
+  return cfg;
+}
+
+async function unggah(file, name, induk) {
+  const isi = fs.readFileSync(file);
+  const jenis = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".md": "text/markdown", ".json": "application/json" }[path.extname(name)];
+  const awal = await minta(UNGGAH, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-upload-content-type": jenis },
+    body: JSON.stringify({ name, parents: [induk] }),
+  });
+  const hasil = await (await minta(awal.headers.get("location"), { method: "PUT", headers: { "content-type": jenis }, body: isi })).json();
+  if (hasil.md5Checksum !== createHash("md5").update(isi).digest("hex")) throw new Error(`${name}: isi di Drive berbeda dari berkas lokal`);
+  return isi.length;
+}
+
+async function antar(paket) {
+  const cfg = await kotakMasuk();
+  const ringkas = [];
+  for (const p of paket) {
+    for (const i of p.peringatan) console.log(`Peringatan ${p.nama}: ${i}`);
+    const terpakai = new Set((await cari(`'${cfg.folder_id}' in parents`)).map((f) => f.name));
+    let nama = p.nama;
+    for (let v = 2; terpakai.has(nama); v++) nama = `${p.nama}-v${v}`;
+    const mulai = Date.now();
+    const folder = await buatFolder(nama, cfg.folder_id, "paket");
+    let total = 0;
+    try {
+      // meta.json diunggah terakhir: keberadaannya menandakan folder sudah lengkap.
+      for (const a of p.asset) total += await unggah(a.file, a.nama, folder);
+    } catch (e) {
+      await buang(folder).catch(() => console.error(`Folder setengah jadi masih ada: ${nama}`));
+      throw e;
+    }
+    ringkas.push(`${nama} ${(total / 1e6).toFixed(2)} MB ${((Date.now() - mulai) / 1000).toFixed(1)} detik`);
+  }
+  console.log(`Terunggah: ${ringkas.join(" | ")}`);
+}
+
+const buang = (id) => minta(`${DRIVE}/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: '{"trashed":true}' });
+
+async function laporan(file) {
+  const nama = path.basename(file);
+  if (!/^\d{4}-\d{2}-\d{2}-\d{4}-laporan-sesi\.md$/.test(nama)) throw new Error("nama berkas harus YYYY-MM-DD-HHmm-laporan-sesi.md");
+  if (RAHASIA.test(fs.readFileSync(file, "utf8"))) throw new Error("laporan memuat teks mirip token atau kunci rahasia");
+  const cfg = await kotakMasuk();
+  const besar = await unggah(file, nama, cfg.folder_laporan_id);
+  console.log(`Terunggah: laporan-sesi/${nama} ${besar} byte`);
+}
+
+async function bersih(opsi) {
+  const hari = Number(opsi.hari ?? 14);
+  if (!Number.isInteger(hari) || hari < 14) throw new Error("--hari minimal 14");
+  const cfg = await kotakMasuk();
+  const lama = (await cari(`'${cfg.folder_id}' in parents and ${tandai("paket")}`))
+    .filter((f) => Date.parse(f.createdTime) < Date.now() - hari * 86400e3);
+  if (!lama.length) return console.log(`Tidak ada paket berumur lebih dari ${hari} hari.`);
+  for (const f of lama) {
+    console.log(`${opsi.hapus ? "Ke Sampah" : "Akan dipindah ke Sampah"}: ${f.name} (${f.createdTime})`);
+    if (opsi.hapus) await buang(f.id);
+  }
+  if (!opsi.hapus) console.log("Belum ada yang dipindah. Setelah disetujui pemilik, jalankan lagi dengan --hapus.");
+}
+
+// Paket dummy untuk menguji jalur antar.
+function contoh() {
+  const nama = `${new Date().toISOString().slice(0, 10)}-uji-antar-paket`;
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "uji-")), nama);
+  fs.mkdirSync(dir);
+  const ffmpeg = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]);
+  ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=5", "-f", "lavfi", "-i", "sine=d=5", "-c:v", "libx264",
+    "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(dir, `${nama}-final.mp4`));
+  ffmpeg("-f", "lavfi", "-i", "color=c=coral:s=1080x1920", "-frames:v", "1", path.join(dir, `${nama}-cover.jpg`));
+  fs.writeFileSync(path.join(dir, "meta.json"), JSON.stringify({
+    judul: "Uji antar paket (dummy, jangan diunggah)", jenis: "video", platform: Object.keys(BAGIAN), durasi_detik: 5,
+    jadwal_usulan: "2027-01-05T19:00:00+07:00", label_ai: true, sumber_fakta: [], catatan_qa: "Paket dummy untuk uji jalur antar.",
+  }, null, 2) + "\n");
+  const tanya = "Ini paket uji, bisa dibuka?\n\n";
+  fs.writeFileSync(path.join(dir, "caption.md"),
+    `## Instagram\n${tanya}## Facebook\n${tanya}## YouTube Shorts\nJudul: Paket uji antar\nDeskripsi:\n${tanya}## TikTok\n${tanya}Komentar pin: Jangan diunggah, ini uji.\n`);
+  return dir;
+}
+
+async function main(argv) {
+  const opsi = {};
+  const sisa = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--hapus") opsi.hapus = true;
+    else if (a === "--hari" && argv[i + 1]) opsi.hari = argv[++i];
+    else if (a.startsWith("--")) throw new Error(`opsi tidak dikenal: ${a}\n${PAKAI}`);
+    else sisa.push(a);
+  }
+  const [perintah, sasaran] = sisa;
+  if (perintah === "bersih") return bersih(opsi);
+  if (perintah === "uji") return antar([periksa(contoh())]);
+  if (!sasaran) throw new Error(PAKAI);
+  if (perintah === "periksa") {
+    const p = periksa(sasaran);
+    for (const i of p.peringatan) console.log(`Peringatan: ${i}`);
+    return console.log(`LOLOS ${p.nama}: ${p.asset.map((a) => a.nama).join(", ")}`);
+  }
+  if (perintah === "antar") return antar([periksa(sasaran)]);
+  if (perintah === "laporan") return laporan(sasaran);
+  if (perintah === "batch") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sasaran)) throw new Error("tanggal harus YYYY-MM-DD");
+    const folder = fs.readdirSync(AKAR, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && e.name.startsWith(`${sasaran}-`)).map((e) => e.name).sort();
+    if (!folder.length) throw new Error(`tidak ada paket bertanggal ${sasaran} di paket-tayang/`);
+    // Semua diperiksa dulu: satu paket gagal, tidak ada yang diunggah.
+    return antar(folder.map((f) => periksa(path.join(AKAR, f))));
+  }
+  throw new Error(PAKAI);
+}
+
+if (require.main === module) {
+  // fetch bawaan Node baru memakai HTTPS_PROXY bila NODE_USE_ENV_PROXY diset sebelum proses mulai.
+  if (process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) {
+    const hasil = spawnSync(process.execPath, [__filename, ...process.argv.slice(2)],
+      { stdio: "inherit", env: { ...process.env, NODE_USE_ENV_PROXY: "1" } });
+    process.exitCode = hasil.status ?? 1;
+  } else {
+    main(process.argv.slice(2)).catch((e) => {
+      console.error(e.cause ? `${e.message}: ${e.cause.message}` : e.message);
+      process.exitCode = 1;
+    });
+  }
+}
+module.exports = { main };
