@@ -1,1 +1,4 @@
 __pycache__/
+
+# MP4 paket tayang diantar lewat release, bukan git
+paket-tayang/**/*.mp4

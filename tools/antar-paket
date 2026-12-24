@@ -1,0 +1,263 @@
+#!/usr/bin/env node
+"use strict";
+// Mengantar paket tayang lewat GitHub Release. Petunjuk: tools/README.md
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const PENANDA = "<!-- antar-paket -->";
+const AKAR = path.join(__dirname, "..", "paket-tayang");
+const BATAS_VIDEO = 100e6;
+const BAGIAN = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube Shorts", tiktok: "TikTok" };
+const NAMA_PAKET = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*$/;
+const RAHASIA = /ghp_\w{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY/;
+
+const PAKAI = `Pakai:
+  antar-paket periksa <folder>
+  antar-paket antar <folder> [opsi]
+  antar-paket batch <YYYY-MM-DD> [opsi]
+  antar-paket bersih [--hari 14] [--hapus] [--repo pemilik/nama]
+Opsi: --repo pemilik/nama | --publik | --draft | --tag nama`;
+
+function media(file) {
+  const hasil = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0",
+    "-show_entries", "stream=codec_name,width,height:format=duration", "-of", "json", file], { encoding: "utf8" }));
+  const v = hasil.streams[0];
+  if (!v) throw new Error("tidak ada gambar di dalamnya");
+  return { codec: v.codec_name, ukuran: `${v.width}x${v.height}`, durasi: Number(hasil.format.duration) };
+}
+
+// Teks penutup caption tanpa baris pelengkap, tagar, dan emoji di ujung.
+function penutup(isi) {
+  const baris = isi.split("\n").map((b) => b.trim())
+    .filter((b) => b && !/^(komentar pin|sumber|judul)\s*:/i.test(b) && !/^([-*]\s*)?https?:\/\/\S+$/.test(b) && !/^(#[\p{L}\p{N}_]+\s*)+$/u.test(b));
+  return (baris.at(-1) ?? "").replace(/(\s|#[\p{L}\p{N}_]+|\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|[*_"”])+$/u, "");
+}
+
+function periksaCaption(teks, platform, salah, ingat) {
+  const bagian = new Map();
+  for (const potong of teks.split(/^## +/m).slice(1)) {
+    const [judul, ...isi] = potong.split("\n");
+    if (bagian.has(judul.trim())) salah(`caption.md: bagian "${judul.trim()}" dobel`);
+    bagian.set(judul.trim(), isi.join("\n"));
+  }
+  const wajib = platform.map((p) => BAGIAN[p]);
+  for (const nama of wajib) if (!bagian.has(nama)) salah(`caption.md: bagian "## ${nama}" tidak ada`);
+  for (const nama of bagian.keys()) if (!wajib.includes(nama)) salah(`caption.md: bagian "## ${nama}" tidak termasuk platform yang dipilih`);
+  for (const nama of wajib.filter((n) => bagian.has(n))) {
+    let isi = bagian.get(nama);
+    if (nama === BAGIAN.youtube) {
+      const judul = /^Judul:[ \t]*(.+)$/m.exec(isi)?.[1].trim();
+      if (!judul) salah("caption.md: YouTube Shorts butuh baris \"Judul: ...\"");
+      else if ([...judul].length > 70) salah(`caption.md: judul YouTube ${[...judul].length} karakter, maksimal sekitar 60`);
+      else if ([...judul].length > 60) ingat(`judul YouTube ${[...judul].length} karakter`);
+      const deskripsi = /^Deskripsi:([\s\S]*)/m.exec(isi)?.[1];
+      if (!deskripsi?.trim()) salah("caption.md: YouTube Shorts butuh \"Deskripsi:\"");
+      isi = deskripsi ?? "";
+    }
+    if (!penutup(isi).endsWith("?")) salah(`caption.md: caption ${nama} tidak ditutup pertanyaan`);
+  }
+  if (!/^Komentar pin:[ \t]*\S/im.test(teks)) salah("caption.md: tidak ada baris \"Komentar pin: ...\"");
+}
+
+/** Memeriksa satu folder paket; mengembalikan daftar asset yang akan diunggah. */
+function periksa(folder) {
+  const dir = path.resolve(folder);
+  const nama = path.basename(dir);
+  const galat = [];
+  const peringatan = [];
+  const salah = (p) => galat.push(p);
+  const ingat = (p) => peringatan.push(p);
+  const gagal = () => { throw new Error(`Paket ${nama} ditolak:\n- ${galat.join("\n- ")}`); };
+
+  if (!NAMA_PAKET.test(nama)) salah("nama folder harus YYYY-MM-DD-judul-singkat (huruf kecil, angka, tanda hubung)");
+  const isi = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !e.name.startsWith("."));
+  for (const e of isi) if (!e.isFile()) salah(`${e.name}: harus berkas biasa, bukan folder atau tautan`);
+  const ada = isi.filter((e) => e.isFile()).map((e) => e.name);
+  for (const wajib of ["meta.json", "caption.md"]) if (!ada.includes(wajib)) salah(`${wajib} tidak ada`);
+  if (galat.length) gagal();
+
+  let meta;
+  const metaTeks = fs.readFileSync(path.join(dir, "meta.json"), "utf8");
+  try { meta = JSON.parse(metaTeks); } catch (e) { salah(`meta.json rusak: ${e.message}`); gagal(); }
+  const caption = fs.readFileSync(path.join(dir, "caption.md"), "utf8").replace(/\r\n/g, "\n");
+  if (RAHASIA.test(metaTeks + caption)) salah("ada teks yang mirip token atau kunci rahasia");
+
+  const teks = (v) => typeof v === "string" && v.trim() !== "";
+  if (!teks(meta.judul)) salah("meta.json: judul kosong");
+  if (!["video", "gambar", "carousel"].includes(meta.jenis)) salah("meta.json: jenis harus video, gambar, atau carousel");
+  const platform = Array.isArray(meta.platform) ? meta.platform : [];
+  if (!platform.length || platform.some((p) => !Object.hasOwn(BAGIAN, p)) || new Set(platform).size !== platform.length)
+    salah(`meta.json: platform harus daftar tanpa dobel dari ${Object.keys(BAGIAN).join(", ")}`);
+  if (meta.jenis !== "video" && platform.includes("youtube")) salah("meta.json: YouTube Shorts hanya untuk video");
+  const jadwal = meta.jadwal_usulan;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?\+07:00$/.test(jadwal ?? "") || Number.isNaN(Date.parse(jadwal)))
+    salah("meta.json: jadwal_usulan harus ISO 8601 dengan +07:00");
+  const seri = meta.seri !== undefined;
+  if (seri && !teks(meta.seri)) salah("meta.json: seri kosong");
+  if (typeof meta.label_ai !== "boolean") salah("meta.json: label_ai harus true atau false");
+  else if (seri && !meta.label_ai) salah("meta.json: konten seri wajib label_ai true");
+  if (!Array.isArray(meta.sumber_fakta) || !meta.sumber_fakta.every(teks)) salah("meta.json: sumber_fakta harus daftar (boleh kosong)");
+  else {
+    if (meta.penjernih && !meta.sumber_fakta.length) salah("meta.json: konten penjernih wajib punya sumber_fakta");
+    for (const s of meta.sumber_fakta) if (!caption.includes(s)) salah(`caption.md: sumber belum dicantumkan: ${s}`);
+  }
+  if (!teks(meta.catatan_qa)) salah("meta.json: catatan_qa kosong");
+  periksaCaption(caption, platform.filter((p) => Object.hasOwn(BAGIAN, p)), salah, ingat);
+
+  const nomor = ada.filter((f) => f.startsWith(`${nama}-`) && /^\d{2}\.jpg$/.test(f.slice(nama.length + 1))).sort();
+  let berkas = [];
+  if (meta.jenis === "video") berkas = [`${nama}-final.mp4`, `${nama}-cover.jpg`];
+  if (meta.jenis === "gambar") berkas = [`${nama}-01.jpg`];
+  if (meta.jenis === "carousel") {
+    berkas = nomor;
+    if (nomor.length < 2 || nomor.length > 10) salah(`carousel butuh 2-10 gambar bernama ${nama}-01.jpg, -02.jpg, dan seterusnya`);
+    else if (nomor.some((f, i) => f !== `${nama}-${String(i + 1).padStart(2, "0")}.jpg`)) salah("nomor gambar carousel harus urut dari 01");
+  }
+  for (const f of berkas) if (!ada.includes(f)) salah(`${f} tidak ada`);
+  for (const f of ada) if (![...berkas, "meta.json", "caption.md"].includes(f)) salah(`${f} tidak seharusnya ada`);
+
+  for (const f of berkas.filter((b) => ada.includes(b))) {
+    let info;
+    try { info = media(path.join(dir, f)); } catch { salah(`${f}: tidak bisa dibaca`); continue; }
+    if (f.endsWith(".mp4")) {
+      const besar = fs.statSync(path.join(dir, f)).size;
+      if (info.ukuran !== "1080x1920") salah(`${f}: ${info.ukuran}, harus 1080x1920`);
+      if (info.codec !== "h264") salah(`${f}: codec ${info.codec}, harus h264`);
+      if (besar >= BATAS_VIDEO) salah(`${f}: ${(besar / 1e6).toFixed(1)} MB, harus di bawah 100 MB`);
+      if (besar < 15e6 || besar > 35e6) ingat(`${f}: ${(besar / 1e6).toFixed(1)} MB, di luar target 15-35 MB`);
+      if (!(Math.abs(meta.durasi_detik - info.durasi) <= 0.5)) salah(`meta.json: durasi_detik ${meta.durasi_detik}, video ${info.durasi.toFixed(1)} detik`);
+      if (seri && (info.durasi < 60 || info.durasi > 90)) salah(`episode seri harus 60-90 detik, ini ${info.durasi.toFixed(1)}`);
+    } else {
+      const boleh = meta.jenis === "video" ? ["1080x1920"] : ["1080x1920", "1080x1350", "1080x1080"];
+      if (info.codec !== "mjpeg") salah(`${f}: bukan JPEG`);
+      if (!boleh.includes(info.ukuran)) salah(`${f}: ${info.ukuran}, harus ${boleh.join(" atau ")}`);
+    }
+  }
+  if (galat.length) gagal();
+
+  const asset = [
+    ...berkas.map((f) => ({ file: path.join(dir, f), nama: f })),
+    ...["caption.md", "meta.json"].map((f) => ({ file: path.join(dir, f), nama: `${nama}-${f}` })),
+  ];
+  return { nama, judul: meta.judul, asset, peringatan };
+}
+
+function gh(args, input) {
+  try {
+    return execFileSync("gh", ["api", ...args], { encoding: "utf8", input, maxBuffer: 32e6, stdio: ["pipe", "pipe", "pipe"] });
+  } catch (e) {
+    throw new Error(`gh api gagal: ${(e.stderr || e.stdout || e.message).trim()}`);
+  }
+}
+
+function repoAsal() {
+  const url = execFileSync("git", ["-C", __dirname, "remote", "get-url", "origin"], { encoding: "utf8" }).trim();
+  const cocok = /([^/:]+\/[^/]+?)(\.git)?$/.exec(url);
+  if (!cocok) throw new Error("repo tidak dikenali, pakai --repo pemilik/nama");
+  return cocok[1];
+}
+
+function semuaRelease(repo) {
+  const semua = [];
+  for (let page = 1; ; page++) {
+    const satu = JSON.parse(gh([`repos/${repo}/releases?per_page=100&page=${page}`]));
+    semua.push(...satu);
+    if (satu.length < 100) return semua;
+  }
+}
+
+function tagBebas(dasar, terpakai, selaluBerversi) {
+  if (!selaluBerversi && !terpakai.has(dasar)) return dasar;
+  let v = selaluBerversi ? 1 : 2;
+  while (terpakai.has(`${dasar}-v${v}`)) v++;
+  return `${dasar}-v${v}`;
+}
+
+function antar(paket, dasar, berversi, opsi) {
+  const repo = opsi.repo ?? process.env.PAKET_REPO ?? repoAsal();
+  const privat = JSON.parse(gh([`repos/${repo}`])).private;
+  // Di repo publik, release terbit bisa diunduh siapa saja sebelum konten tayang.
+  const draft = opsi.draft || (!privat && !opsi.publik);
+  const tag = tagBebas(opsi.tag ?? dasar, new Set(semuaRelease(repo).map((r) => r.tag_name)), berversi && !opsi.tag);
+  for (const p of paket) for (const i of p.peringatan) console.log(`Peringatan ${p.nama}: ${i}`);
+  console.log(`Repo ${repo} (${privat ? "privat" : "PUBLIK"}), release ${draft ? "DRAFT" : "terbit"}, tag ${tag}`);
+
+  const body = `${PENANDA}\n${paket.map((p) => `- ${p.nama}: ${p.judul}`).join("\n")}\n`;
+  const release = JSON.parse(gh(["--method", "POST", `repos/${repo}/releases`, "--input", "-"],
+    JSON.stringify({ tag_name: tag, name: tag, body, draft })));
+  const mulai = Date.now();
+  try {
+    for (const { file, nama } of paket.flatMap((p) => p.asset)) {
+      const jenis = { ".mp4": "video/mp4", ".jpg": "image/jpeg", ".md": "text/markdown", ".json": "application/json" }[path.extname(nama)];
+      const awal = Date.now();
+      const hasil = JSON.parse(gh(["--method", "POST", `https://uploads.github.com/repos/${repo}/releases/${release.id}/assets?name=${encodeURIComponent(nama)}`,
+        "-H", `Content-Type: ${jenis}`, "--input", file]));
+      const besar = fs.statSync(file).size;
+      if (hasil.size !== besar) throw new Error(`${nama}: ukuran di GitHub ${hasil.size}, lokal ${besar}`);
+      console.log(`  ${nama}: ${(besar / 1e6).toFixed(2)} MB, ${((Date.now() - awal) / 1000).toFixed(1)} detik`);
+    }
+  } catch (e) {
+    try { gh(["--method", "DELETE", `repos/${repo}/releases/${release.id}`]); }
+    catch { console.error(`Release setengah jadi masih ada: ${release.html_url}`); }
+    throw e;
+  }
+  console.log(`Total upload ${((Date.now() - mulai) / 1000).toFixed(1)} detik`);
+  console.log(release.html_url);
+}
+
+function bersih(opsi) {
+  const repo = opsi.repo ?? process.env.PAKET_REPO ?? repoAsal();
+  const hari = Number(opsi.hari ?? 14);
+  if (!Number.isInteger(hari) || hari < 14) throw new Error("--hari minimal 14");
+  const batas = Date.now() - hari * 86400e3;
+  const lama = semuaRelease(repo).filter((r) => r.body?.startsWith(PENANDA) && Date.parse(r.created_at) < batas);
+  if (!lama.length) return console.log(`Tidak ada release paket berumur lebih dari ${hari} hari.`);
+  for (const r of lama) {
+    console.log(`${opsi.hapus ? "Hapus" : "Akan dihapus"}: ${r.tag_name} (${r.created_at})`);
+    if (!opsi.hapus) continue;
+    gh(["--method", "DELETE", `repos/${repo}/releases/${r.id}`]);
+    if (!r.draft) gh(["--method", "DELETE", `repos/${repo}/git/refs/tags/${r.tag_name}`]);
+  }
+  if (!opsi.hapus) console.log("Belum ada yang dihapus. Setelah disetujui pemilik, jalankan lagi dengan --hapus.");
+}
+
+function main(argv) {
+  const opsi = {};
+  const sisa = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (["--publik", "--draft", "--hapus"].includes(a)) opsi[a.slice(2)] = true;
+    else if (["--repo", "--tag", "--hari"].includes(a) && argv[i + 1]) opsi[a.slice(2)] = argv[++i];
+    else if (a.startsWith("--")) throw new Error(`opsi tidak dikenal: ${a}\n${PAKAI}`);
+    else sisa.push(a);
+  }
+  const [perintah, sasaran] = sisa;
+  if (perintah === "bersih") return bersih(opsi);
+  if (!sasaran) throw new Error(PAKAI);
+  if (perintah === "periksa") {
+    const p = periksa(sasaran);
+    for (const i of p.peringatan) console.log(`Peringatan: ${i}`);
+    return console.log(`LOLOS ${p.nama}: ${p.asset.map((a) => a.nama).join(", ")}`);
+  }
+  if (perintah === "antar") {
+    const p = periksa(sasaran);
+    return antar([p], p.nama, true, opsi);
+  }
+  if (perintah === "batch") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sasaran)) throw new Error("tanggal harus YYYY-MM-DD");
+    const folder = fs.readdirSync(AKAR, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && e.name.startsWith(`${sasaran}-`)).map((e) => e.name).sort();
+    if (!folder.length) throw new Error(`tidak ada paket bertanggal ${sasaran} di paket-tayang/`);
+    // Semua diperiksa dulu: satu paket gagal, tidak ada yang diunggah.
+    return antar(folder.map((f) => periksa(path.join(AKAR, f))), `paket-${sasaran}`, false, opsi);
+  }
+  throw new Error(PAKAI);
+}
+
+try {
+  main(process.argv.slice(2));
+} catch (e) {
+  console.error(e.message);
+  process.exitCode = 1;
+}
