@@ -19,7 +19,11 @@ export type StageShot = {
   /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
+type Rgba = [number, number, number, number];
+/** Warna adegan mengikuti emosi. Berlaku mulai `at`, berubah selama `seconds` dari nada sebelumnya. */
+export type Grade = { at: number; seconds: number; sat: number; bright: number; top: Rgba; bottom: Rgba; /** cahaya: x, y, jari-jari */ glow: [number, number, number]; light: Rgba; /** tepi gelap 0..1 */ edge: number };
 export type StageProps = {
+  grades?: Grade[];
   duration: number; note: string; /** label di kiri, bila tokoh berdiri di tengah */ noteLeft?: boolean; titleTop?: number; /** meredup ke hitam mulai detik ini */ fadeFrom?: number; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
@@ -201,6 +205,44 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   );
 };
 
+const gradeAt = (grades: Grade[], t: number): Omit<Grade, "at" | "seconds"> => {
+  const mix = (a: number[], b: number[], p: number) => a.map((v, i) => v + (b[i] - v) * p);
+  let now: Omit<Grade, "at" | "seconds"> = grades[0];
+  for (const g of grades.slice(1)) {
+    if (t < g.at) break;
+    const p = easeInOut((t - g.at) / Math.max(0.001, g.seconds));
+    const [sat, bright, edge] = mix([now.sat, now.bright, now.edge], [g.sat, g.bright, g.edge], p);
+    now = { sat, bright, edge, top: mix(now.top, g.top, p) as Rgba, bottom: mix(now.bottom, g.bottom, p) as Rgba, light: mix(now.light, g.light, p) as Rgba, glow: mix(now.glow, g.glow, p) as [number, number, number] };
+  }
+  return now;
+};
+const css = ([r, g, b, a]: Rgba, k = 1) => `rgba(${r.toFixed(1)},${g.toFixed(1)},${b.toFixed(1)},${(a * k).toFixed(3)})`;
+
+const Graded = ({ grades, t, children }: { grades?: Grade[]; t: number; children: React.ReactNode }) => {
+  if (!grades?.length) return <>{children}</>;
+  const g = gradeAt(grades, t);
+  const [x, y, r] = g.glow;
+  return (
+    <AbsoluteFill style={{ isolation: "isolate" }}>
+      <AbsoluteFill style={{ filter: `saturate(${g.sat.toFixed(3)}) brightness(${g.bright.toFixed(3)})` }}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{ mixBlendMode: "soft-light", background: `linear-gradient(180deg, ${css(g.top)}, ${css(g.bottom)})` }} />
+      <AbsoluteFill style={{ mixBlendMode: "multiply", background: `radial-gradient(ellipse ${r * 1.15}px ${r * 1.5}px at ${x}px ${y}px, rgba(8,10,26,0) 45%, rgba(8,10,26,${(g.edge * 0.6).toFixed(3)}) 85%, rgba(8,10,26,${(g.edge * 0.92).toFixed(3)}) 130%)` }} />
+      {/* sebagian besar cahaya lewat soft-light supaya rambut dan garis hitam tetap hitam */}
+      {(["soft-light", "screen"] as const).map((mode) => { const k = mode === "screen" ? 0.26 : 1.15; return (
+        <AbsoluteFill key={mode} style={{ mixBlendMode: mode, background: `radial-gradient(circle ${r}px at ${x}px ${y}px, ${css(g.light, k)}, ${css(g.light, 0.45 * k)} 45%, ${css(g.light, 0)} 100%)` }} />
+      ); })}
+    </AbsoluteFill>
+  );
+};
+
+/** Frasa kunci: huruf bergradasi emas, lebih besar, dengan garis tepi di lapisan bawah. */
+const KeyPhrase = ({ text }: { text: string }) => (
+  <span style={{ position: "relative", display: "inline-block" }}>
+    <span style={{ color: "#14151f", WebkitTextStroke: "12px #14151f", filter: "drop-shadow(0 0 16px rgba(255,170,50,.6))" }}>{text}</span>
+    <span style={{ position: "absolute", inset: 0, WebkitTextStroke: "0", background: "linear-gradient(180deg,#fff3b0 12%,#ffc93c 50%,#ff8a3d 92%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{text}</span>
+  </span>
+);
+
 export const Stage = (props: StageProps) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -212,10 +254,10 @@ export const Stage = (props: StageProps) => {
   const { subtitle, label } = LAYOUT;
   return (
     <AbsoluteFill>
-      <ShotLayer shot={shot} props={props} />
+      <Graded grades={props.grades} t={t}><ShotLayer shot={shot} props={props} /></Graded>
       {phrase && line ? (
         <div style={{ position: "absolute", left: subtitle.x, top: subtitle.y, width: subtitle.width, height: subtitle.height, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
-          <div style={{ font: `900 56px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, whiteSpace: "pre-line", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{phrase.text}</div>
+          <div style={{ font: `900 ${props.grades && phrase.mark ? 60 : 56}px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, whiteSpace: "pre-line", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{props.grades && phrase.mark ? <KeyPhrase text={phrase.text} /> : phrase.text}</div>
         </div>
       ) : null}
       <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: props.noteLeft ? "left" : "right", color: "#fff" }}>
