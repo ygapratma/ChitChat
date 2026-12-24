@@ -260,9 +260,9 @@ export const Stage = (props: StageProps) => {
           <div style={{ font: `900 ${props.grades && phrase.mark ? 60 : 56}px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, whiteSpace: "pre-line", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{props.grades && phrase.mark ? <KeyPhrase text={phrase.text} /> : phrase.text}</div>
         </div>
       ) : null}
-      <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: props.noteLeft ? "left" : "right", color: "#fff" }}>
+      {props.note ? <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: props.noteLeft ? "left" : "right", color: "#fff" }}>
         <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>{props.note}</span>
-      </div>
+      </div> : null}
       {props.titles?.filter((x) => t >= x.from && t < x.to).map((x) => (
         <div key={x.text} style={{ position: "absolute", left: x.box?.[0] ?? 120, top: x.box?.[1] ?? props.titleTop ?? 318, width: x.box?.[2] ?? 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
           <span style={{ display: "inline-block", background: x.color ?? "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 ${x.box?.[3] ?? 39}px/1.2 ${FONT}` }}>{x.text}</span>

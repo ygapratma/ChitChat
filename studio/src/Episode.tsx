@@ -202,11 +202,11 @@ export const Episode = (props: EpisodeProps) => {
         </Sequence>
       ))}
       <Audio src={staticFile(props.music)} volume={(f) => (hasVo && speech.some(([a, b]) => f >= a - 4 && f <= b + 4) ? 0.1 : 0.3)} />
-      <div style={{ ...box(LAYOUT.label), font: `700 22px ${FONT}`, textAlign: "right", color: "#fff" }}>
-        <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>
-          {props.draft ? "DRAF · suara sementara · " : ""}Animasi dibuat dengan AI
-        </span>
-      </div>
+      {props.draft ? (
+        <div style={{ ...box(LAYOUT.label), font: `700 22px ${FONT}`, textAlign: "right", color: "#fff" }}>
+          <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>DRAF · suara sementara</span>
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 };
