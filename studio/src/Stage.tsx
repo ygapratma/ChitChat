@@ -7,6 +7,7 @@ import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean };
 export type StageShot = {
   /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
+  /** redup: gelap merambat dari tepi ke titik terang; kuat dari awal ke akhir shot (0..1) */ dim?: { at: [number, number]; from: number; to: number };
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
@@ -91,6 +92,11 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
           );
         })}
       </AbsoluteFill>
+      {shot.dim ? (() => {
+        const k = shot.dim.from + (shot.dim.to - shot.dim.from) * easeInOut(Math.max(0, Math.min(1, (p - 0.12) / 0.78)));
+        const [x, y] = shot.dim.at;
+        return <AbsoluteFill style={{ opacity: k, background: `radial-gradient(ellipse ${95 - 30 * k}% ${58 - 20 * k}% at ${x}px ${y}px, rgba(8,7,20,0) 30%, rgba(8,7,20,.55) 65%, rgba(6,5,16,.94) 100%)` }} />;
+      })() : null}
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 75% at 50% 42%, transparent 55%, rgba(12,8,10,.5))" }} />
     </AbsoluteFill>
   );
@@ -113,9 +119,9 @@ export const Stage = (props: StageProps) => {
           <div style={{ font: `900 56px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, textWrap: "balance", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{phrase.text}</div>
         </div>
       ) : null}
-      <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: "right", color: "#fff" }}>
+      {props.note ? <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: "right", color: "#fff" }}>
         <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>{props.note}</span>
-      </div>
+      </div> : null}
       {props.titles?.filter((x) => t >= x.from && t < x.to).map((x) => (
         <div key={x.text} style={{ position: "absolute", left: 120, top: 318, width: 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
           <span style={{ display: "inline-block", background: "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 39px/1.2 ${FONT}` }}>{x.text}</span>
