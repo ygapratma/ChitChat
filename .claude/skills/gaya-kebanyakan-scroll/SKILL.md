@@ -176,3 +176,7 @@ Tujuannya render penuh cukup sekali. Pemeriksanya agen `pemeriksa-mutu` (`.claud
 2. Setelah adegan disusun: buat potongan gambar tiap shot (`node studio/scripts/potongan.mjs`, sekitar 20 detik), lalu pemeriksa menilai konsistensi karakter, ekspresi, dan teks layar.
 3. Render penuh hanya bila keduanya LOLOS. Laporkan ke pemilik apa yang tidak bisa dinilai tanpa telinga.
 
+## Keputusan pemilik dari EP.01
+- Tidak ada teks "Animasi dibuat dengan AI" di dalam video. Label AI dipasang lewat pengaturan platform saat unggah.
+- Koma bukan jeda. Suara Mamak lembut dan mengalir: pakai `"lembut": true` di `arah.json`, dan jangan menulis "..." di tengah kalimatnya.
+- Benda rahasia (kartu, obat, surat) boleh meredup dari tepi (`dim` pada shot), dengan tulisan pentingnya tetap terbaca.
