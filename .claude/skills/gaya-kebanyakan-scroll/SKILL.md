@@ -148,8 +148,8 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 ## Tokoh harus mudah dibedakan
 - Dua tokoh dengan peran mirip wajib beda di siluet, bentuk wajah, rambut, warna baju, dan aksesori. Uji: kecilkan gambar sampai 100 px, tetap harus terbaca siapa.
 - Suara juga beda: selisih nada tengah minimal 3 semitone, dan warna suaranya berbeda. Ukur, jangan mengira-ngira.
-- Jangan mengubah nada atau tempo contoh suara secara digital (`rubberband`, pitch shift): semua hasil tiruannya jadi seperti robot. Kalau dua suara mirip, ganti contohnya. Mamak memakai suara asli dari aset pemilik.
-- Panggilan tidak boleh membingungkan: tokoh utama bernama Tevin (dulu Gion; nama berkas lama masih memakai "gion"), temannya Dimas (dulu Tevin), ibunya selalu "Mamak"; "Bu" hanya untuk Bu Lastri.
+- Jangan mengubah nada atau tempo contoh suara secara digital (`rubberband`, pitch shift): semua hasil tiruannya jadi seperti robot. Kalau dua suara mirip, ganti contohnya. Mama memakai suara asli dari aset pemilik.
+- Panggilan tidak boleh membingungkan: tokoh utama bernama Tevin (dulu Gion; nama berkas lama masih memakai "gion"), temannya Dimas (dulu Tevin), ibunya selalu "Mama"; "Bu" hanya untuk Bu Lastri.
 - Arahan nada tiap baris ada di `arah.json` episode; intonasi mengikuti maksud kalimat. `vo.py` memilih rekaman yang jelas sekaligus paling hidup nadanya; jangan memilih dari kejelasan saja. Contoh suara harus bernada wajar untuk umur tokoh; cempreng berasal dari warna sengau, bukan dari nada setinggi anak kecil (di atas 330 Hz terdengar dobel).
 
 ## Aksi harus terlihat dan terdengar
@@ -178,5 +178,9 @@ Tujuannya render penuh cukup sekali. Pemeriksanya agen `pemeriksa-mutu` (`.claud
 
 ## Keputusan pemilik dari EP.01
 - Tidak ada teks "Animasi dibuat dengan AI" di dalam video. Label AI dipasang lewat pengaturan platform saat unggah.
-- Koma bukan jeda. Suara Mamak lembut dan mengalir: pakai `"lembut": true` di `arah.json`, dan jangan menulis "..." di tengah kalimatnya.
+- Koma bukan jeda. Suara Mama lembut dan mengalir: pakai `"lembut": true` di `arah.json`, dan jangan menulis "..." di tengah kalimatnya.
 - Benda rahasia (kartu, obat, surat) boleh meredup dari tepi (`dim` pada shot), dengan tulisan pentingnya tetap terbaca.
+- Ibu Tevin dipanggil **Mama** ("Mamamu" oleh Bu Lastri), bukan "Mamak".
+- Tevin bersuara culun: polos, pemalu, ragu-ragu, tidak tegas.
+- Teks layar: tampil minimal 0,45 detik + 1 detik per 15 huruf, paling sedikit 1,3 detik. Frasa pendek digabung, bukan dikedipkan satu per satu.
+- Suara dikunci per tokoh. Satu tokoh direkam sekaligus lalu dipotong (`orchestrator/scripts/potong_suara.py`), tanpa efek tempo. Pemilik mendengar dan menyetujui satu tokoh, berkasnya tidak disentuh lagi, baru lanjut ke tokoh berikutnya. Render penuh hanya setelah semua terkunci.

@@ -485,7 +485,7 @@ def insert_chat():
 
 
 def insert_kontrol():
-    """Rahasia Mamak di meja dapur: kartu kontrol, kantong obat, strip obat."""
+    """Rahasia Mama di meja dapur: kartu kontrol, kantong obat, strip obat."""
     table()
     textured(0.15, 0.2, "kontrol.png", (-0.035, -0.02, 0.003), (0, 0, 0.12), rough=0.7, curl=0.004)
     textured(0.12, 0.15, "kantong.png", (0.085, 0.075, 0.008), (0, 0, -0.28), 0.006, 0.0004, 0.45)
