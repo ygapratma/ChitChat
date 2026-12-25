@@ -11,13 +11,13 @@ export type Look = {
   skin: string; skinDark: string; lidColor: string; lash: string; iris: string; browColor: string; lip: string;
   eyes: { left: Point; right: Point; rx: number; ry: number }; brow: { dy: number; length: number; width: number };
   nose: string; /** tinggi poros hidung saat menoleh; isi dengan y hidung supaya bergeser searah mulut */ nosePivot?: number; mouth: { at: Point; width: number };
-  arm: { left: Point; right: Point; upper: number; lower: number; width: number; sleeve: string; sleeveDark: string; cuff: string; sleeveTo: number };
+  arm: { left: Point; right: Point; upper: number; lower: number; width: number; sleeve: string; sleeveDark: string; cuff: string; sleeveTo: number; /** batas tekuk pergelangan, derajat (bawaan 32) */ bend?: number };
   /** seberapa bebas rambut depan mengayun, 0..1 */ loose: number;
   /** kumis ikut bentuk dan gerak bibir */ moustache?: { color: string; light: string; width: number };
   /** garis mata (keriput) yang ikut menoleh, digambar dengan mata di 0,0 */ eyeMarks?: { left: string; right: string };
   /** kacamata mengikuti arah kepala */ glasses?: { color: string; lens: string; rx: number; ry: number; chain?: string };
   /** tas: tali diam di bahu, kantong mengayun dari pivot */ bag?: { strap: string; body: string; pivot: Point };
-  /** kain saku celana, digambar di atas tangan supaya tangan bisa masuk */ pocket?: string;
+  /** kain saku, digambar di atas tangan supaya tangan bisa masuk */ pocket?: string;
   /** kaki bersendi; sepatu digambar dengan mata kaki di 0,0 */
   leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; skirt?: boolean };
 };
@@ -103,7 +103,7 @@ const Arm = ({ look, side, target, shape, wrist, shoulder, prop }: { look: Look;
         <image href={staticFile(prop.file)} x={h[0] - prop.width / 2 + prop.dx} y={h[1] - prop.height / 2 + prop.dy} width={prop.width} height={prop.height}
           transform={`rotate(${prop.rotate + wrist} ${h[0]} ${h[1]})`} />
       ) : null}
-      <g transform={`translate(${h[0]} ${h[1]}) rotate(${angle + Math.max(-32, Math.min(32, wrist))}) scale(0.94)`}><Hand look={look} shape={shape} flip={side === "left" ? 1 : -1} /></g>
+      <g transform={`translate(${h[0]} ${h[1]}) rotate(${angle + Math.max(-(arm.bend ?? 32), Math.min(arm.bend ?? 32, wrist))}) scale(0.94)`}><Hand look={look} shape={shape} flip={side === "left" ? 1 : -1} /></g>
       {run(0.3, stop, (t) => cloth(t) + 5 * ease((t - 0.3) / 0.35), arm.sleeveDark)}
       {run(0, stop, cloth, arm.sleeve)}
       <rect x={-22} y={-cuffWidth / 2} width={27} height={cuffWidth} rx={10} fill={arm.cuff} transform={`translate(${end[0]} ${end[1]}) rotate(${cuffAngle})`} />
