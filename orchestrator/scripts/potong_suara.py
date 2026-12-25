@@ -28,7 +28,7 @@ for (key, text), (following, _) in zip(lines, lines[1:]):
     pos += len(plain(text))
     first = owner[next(match[p] for p in range(pos, len(full)) if p in match)]
     t = words[first][1]
-    lo, hi = max(int(cuts[-1] * 100) + 10, int((t - 0.55) * 100)), int((t + 0.3) * 100)
+    lo, hi = max(int(cuts[-1] * 100) + 10, int((t - 0.35) * 100)), int((t + 0.3) * 100)
     best, start = (0, 0), None
     for i, quiet in enumerate([*(level[lo:hi] < 0.03 * level.max()), False]):
         if quiet and start is None:
