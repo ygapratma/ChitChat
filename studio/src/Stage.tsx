@@ -31,6 +31,7 @@ export type StageProps = {
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
   titles?: { text: string; from: number; to: number; /** kiri, atas, lebar, ukuran huruf */ box?: [number, number, number, number]; color?: string }[];
+  /** dua pilihan: tombol muncul, hitung mundur sampai `pick`, lalu yang dipilih menyala */ choices?: { from: number; pick: number; until: number; options: [string, string]; chosen: 0 | 1 }[];
   /** kartu penutup bersambung */ next?: { from: number; title: string; text: string };
 };
 
@@ -294,6 +295,31 @@ const KeyPhrase = ({ text }: { text: string }) => (
   </span>
 );
 
+const ChoiceView = ({ choice }: { choice: NonNullable<StageProps["choices"]>[number] }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+  const left = 1 - interpolate(t, [choice.from + 0.5, choice.pick], [0, 1], clamp);
+  const picked = t >= choice.pick;
+  return (
+    <div style={{ position: "absolute", left: 120, top: 800, width: 780 }}>
+      {choice.options.map((text, i) => {
+        const p = easeInOut((t - choice.from - i * 0.15) / 0.25);
+        const mine = i === choice.chosen;
+        const pop = picked ? (mine ? 1 + 0.08 * Math.exp(-(t - choice.pick) * 6) * Math.cos((t - choice.pick) * 22) + 0.03 : 0.95) : 1;
+        return (
+          <div key={text} style={{ display: "flex", alignItems: "center", gap: 26, height: 116, marginBottom: 20, padding: "0 30px", boxSizing: "border-box", borderRadius: 30, border: "7px solid #14151f", background: picked && mine ? "#ffd84d" : "#fff", color: "#14151f",
+            opacity: Math.max(0, p) * (picked && !mine ? 0.45 : 1), transform: `translateX(${(1 - p) * (i ? 300 : -300)}px) scale(${pop})` }}>
+            <div style={{ width: 74, height: 74, borderRadius: "50%", background: i ? "#d8453a" : "#2f8f5b", color: "#fff", font: `900 44px/74px ${FONT}`, textAlign: "center" }}>{"AB"[i]}</div>
+            <div style={{ font: `900 44px/1.15 ${FONT}` }}>{text}</div>
+          </div>
+        );
+      })}
+      <div style={{ height: 22, borderRadius: 11, background: "rgba(20,21,31,.75)", overflow: "hidden", opacity: picked ? 0 : 1 }}><div style={{ width: `${left * 100}%`, height: "100%", background: "#ffd84d" }} /></div>
+    </div>
+  );
+};
+
 export const Stage = (props: StageProps) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -319,6 +345,7 @@ export const Stage = (props: StageProps) => {
           <span style={{ display: "inline-block", background: x.color ?? "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 ${x.box?.[3] ?? 39}px/1.2 ${FONT}` }}>{x.text}</span>
         </div>
       ))}
+      {props.choices?.filter((c) => t >= c.from && t < c.until).map((c) => <ChoiceView key={c.from} choice={c} />)}
       {props.next && t >= props.next.from ? (
         <AbsoluteFill style={{ background: `rgba(10,9,16,${interpolate(t - props.next.from, [0, 0.35], [0, 0.72], { extrapolateRight: "clamp" })})`, alignItems: "center" }}>
           <div style={{ position: "absolute", top: 700, left: 120, width: 780, textAlign: "center", color: "#fff", opacity: interpolate(t - props.next.from, [0.1, 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
