@@ -184,3 +184,4 @@ Tujuannya render penuh cukup sekali. Pemeriksanya agen `pemeriksa-mutu` (`.claud
 - Tevin bersuara culun: polos, pemalu, ragu-ragu, tidak tegas.
 - Teks layar: tampil minimal 0,45 detik + 1 detik per 15 huruf, paling sedikit 1,3 detik. Frasa pendek digabung, bukan dikedipkan satu per satu.
 - Suara dikunci per tokoh. Satu tokoh direkam sekaligus lalu dipotong (`orchestrator/scripts/potong_suara.py`), tanpa efek tempo. Pemilik mendengar dan menyetujui satu tokoh, berkasnya tidak disentuh lagi, baru lanjut ke tokoh berikutnya. Render penuh hanya setelah semua terkunci.
+- Pakai ejaan lisan: "pengen", bukan "pengin". Sambung kalimat pendek supaya mengalir, jangan titik di setiap frasa.
