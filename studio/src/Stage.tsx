@@ -5,12 +5,13 @@ import { simulate, type Key, type State } from "./life";
 import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
 export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean;
-  /** muncul mendadak dari luar layar (geser x, y dalam px) dengan pantulan kecil, lalu bisa pergi lagi */ pop?: { at: number; from: [number, number]; leave?: number }; /** tergantung terbalik */ upside?: boolean;
+  /** muncul mendadak dari luar layar (geser x, y dalam px) dengan pantulan kecil, lalu bisa pergi lagi */ pop?: { at: number; from: [number, number]; leave?: number }; /** tergantung terbalik */ upside?: boolean; /** air mata mengalir */ cry?: boolean;
   /** tokoh menua: rupa berganti mulai `from`, dan kepala makin menunduk (`droop`) */ ages?: { from: number; look: string; droop?: number }[] };
 /** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
 export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number };
 /** Layar HP penuh. Pesan muncul pada `at`; `ticks` 1 = terkirim saja, 2 = diterima; `typing` = sedang diketik sampai `at`. */
-export type Chat = { name: string; day: string; items: { text: string; me: boolean; at: number; time: string; ticks?: 1 | 2; typing?: number; day?: string }[]; focus?: { at: number; seconds: number; zoom: number; origin: [number, number] } };
+export type Chat = { name: string; day: string; items: { text: string; me: boolean; at: number; time: string; ticks?: 1 | 2; typing?: number; day?: string }[]; focus?: { at: number; seconds: number; zoom: number; origin: [number, number] };
+  /** gambar profil */ avatar?: string; /** lawan bicara "sedang mengetik..." */ status?: { from: number; to: number }[]; /** HP bergetar pada detik ini */ buzz?: number[]; /** atas dan tinggi HP, serta ukuran huruf pesan */ size?: [number, number, number]; /** menggelapkan latar di belakang HP, 0..1 */ dim?: number };
 export type StageShot = {
   /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
@@ -33,6 +34,7 @@ export type StageProps = {
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
   titles?: { text: string; from: number; to: number; /** kiri, atas, lebar, ukuran huruf */ box?: [number, number, number, number]; color?: string }[];
   /** dua pilihan: tombol muncul, hitung mundur sampai `pick`, lalu yang dipilih menyala */ choices?: { from: number; pick: number; until: number; options: [string, string]; chosen: 0 | 1 }[];
+  /** potong ke hitam mulai detik ini */ blackFrom?: number;
   /** kartu penutup bersambung */ next?: { from: number; title: string; text: string };
 };
 
@@ -72,7 +74,7 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   return (
     <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined, transform: actor.pop || actor.upside ? `${move}${actor.upside ? " rotate(180deg)" : ""}` : undefined }}>
       <div style={{ position: "absolute", left: "4%", top: "95.5%", display: actor.sit || actor.upside ? "none" : undefined, width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
-      <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} sit={actor.sit} />
+      <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} sit={actor.sit} cry={actor.cry} />
     </div>
   );
 };
@@ -162,14 +164,19 @@ const ChatScreen = ({ chat }: { chat: Chat }) => {
   const typing = chat.items.find((m) => m.typing !== undefined && t >= m.typing && t < m.at);
   const typed = typing ? typing.text.slice(0, Math.floor(typing.text.length * Math.min(1, (t - typing.typing!) / Math.max(0.1, typing.at - typing.typing! - 0.35)))) : "";
   const f = chat.focus;
+  const [top, height, letter] = chat.size ?? [330, 745, 38];
+  const writing = chat.status?.some((x) => t >= x.from && t < x.to);
+  const shake = (chat.buzz ?? []).reduce((sum, at) => { const d = t - at; return sum + ((d > 0 && d < 0.22) || (d > 0.34 && d < 0.56) ? Math.sin(d * 150) * 7 : 0); }, 0);
   const near = f ? 1 + (f.zoom - 1) * easeInOut((t - f.at) / f.seconds) : 1;
   return (
-    <AbsoluteFill style={{ transform: `scale(${near})`, transformOrigin: f ? `${f.origin[0]}px ${f.origin[1]}px` : undefined }}>
-      <div style={{ position: "absolute", left: 120, top: 330, width: 780, height: 745, borderRadius: 62, background: "#0b0e13", boxShadow: "0 40px 90px rgba(0,0,0,.6)" }}>
-        <div style={{ position: "absolute", inset: 16, borderRadius: 48, overflow: "hidden", background: "#ece4da", display: "flex", flexDirection: "column", font: `500 38px/1.3 ${FONT}`, color: "#1c2126" }}>
+    <AbsoluteFill style={{ transform: `translateX(${shake}px) rotate(${shake * 0.05}deg) scale(${near})`, transformOrigin: f ? `${f.origin[0]}px ${f.origin[1]}px` : undefined }}>
+      <div style={{ position: "absolute", left: 120, top, width: 780, height, borderRadius: 62, background: "#0b0e13", boxShadow: "0 40px 90px rgba(0,0,0,.6)" }}>
+        <div style={{ position: "absolute", inset: 16, borderRadius: 48, overflow: "hidden", background: "#ece4da", display: "flex", flexDirection: "column", font: `500 ${letter}px/1.3 ${FONT}`, color: "#1c2126" }}>
           <div style={{ background: "#285f55", color: "#fff", padding: "24px 30px", display: "flex", alignItems: "center", gap: 22 }}>
-            <div style={{ width: 74, height: 74, borderRadius: "50%", background: "#d9b27c", color: "#4a2f1c", font: `800 38px/74px ${FONT}`, textAlign: "center" }}>{chat.name[0]}</div>
-            <div style={{ font: `800 40px/1.2 ${FONT}` }}>{chat.name}</div>
+            {chat.avatar ? <Img src={staticFile(chat.avatar)} style={{ width: 96, height: 96, borderRadius: "50%" }} />
+              : <div style={{ width: 74, height: 74, borderRadius: "50%", background: "#d9b27c", color: "#4a2f1c", font: `800 38px/74px ${FONT}`, textAlign: "center" }}>{chat.name[0]}</div>}
+            <div style={{ font: `800 ${chat.avatar ? 48 : 40}px/1.2 ${FONT}` }}>{chat.name}
+              {chat.status ? <div style={{ font: `500 30px/1.3 ${FONT}`, color: "#c4e6dc", height: 40 }}>{writing ? `sedang mengetik${".".repeat(1 + (Math.floor(t * 3) % 3))}` : "online"}</div> : null}</div>
           </div>
           <div style={{ flex: 1, padding: "20px 24px", display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 16, overflow: "hidden" }}>
             {shown.map((m, i) => {
@@ -177,7 +184,7 @@ const ChatScreen = ({ chat }: { chat: Chat }) => {
               return (
                 <div key={i} style={{ display: "contents" }}>
                   {m.day ? <div style={{ alignSelf: "center", background: "#d8e4ea", borderRadius: 14, padding: "4px 20px", font: `600 26px/1.4 ${FONT}`, color: "#4e5d66" }}>{m.day}</div> : null}
-                  <div style={{ alignSelf: m.me ? "flex-end" : "flex-start", background: m.me ? "#d3f0c4" : "#fff", borderRadius: 24, padding: "14px 22px 8px", maxWidth: 560, boxShadow: "0 3px 5px rgba(0,0,0,.13)", opacity: p, transform: `translateY(${(1 - p) * 26}px)` }}>
+                  <div style={{ alignSelf: m.me ? "flex-end" : "flex-start", background: m.me ? "#d3f0c4" : "#fff", borderRadius: 24, padding: "14px 22px 8px", maxWidth: 600, boxShadow: "0 3px 5px rgba(0,0,0,.13)", opacity: p, transform: `translateY(${(1 - p) * 26}px)` }}>
                     {m.text}
                     <div style={{ textAlign: "right", font: `500 24px/1.4 ${FONT}`, color: "#7d8b91" }}>{m.time}{m.ticks ? <Ticks count={m.ticks} grow={m.ticks === 1 && f ? 1 + 1.1 * easeInOut((t - f.at - 0.5) / 0.9) : 1} /> : null}</div>
                   </div>
@@ -238,6 +245,7 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
         {shot.steam?.map(([x, y], i) => <Steam key={i} x={x} y={y} />)}
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 75% at 50% 42%, transparent 55%, rgba(12,8,10,.5))" }} />
+      {shot.chat?.dim ? <AbsoluteFill style={{ background: `radial-gradient(ellipse 760px 1000px at 510px 720px, rgba(14,22,48,${shot.chat.dim * 0.72}), rgba(5,8,22,${shot.chat.dim}))` }} /> : null}
       {shot.chat ? <ChatScreen chat={shot.chat} /> : null}
     </AbsoluteFill>
   );
@@ -358,6 +366,7 @@ export const Stage = (props: StageProps) => {
           </div>
         </AbsoluteFill>
       ) : null}
+      {props.blackFrom !== undefined && t >= props.blackFrom ? <AbsoluteFill style={{ background: "#000" }} /> : null}
       {props.fadeFrom !== undefined ? <AbsoluteFill style={{ background: "#000", opacity: interpolate(t, [props.fadeFrom, props.duration - 0.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }} /> : null}
       {props.lines.map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
       {props.sfx.map((s, i) => <Sequence key={i} from={Math.round(s.at * fps)}><Audio src={staticFile(s.file)} volume={s.volume} /></Sequence>)}

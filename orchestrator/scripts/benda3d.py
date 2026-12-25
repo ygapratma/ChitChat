@@ -458,9 +458,10 @@ def table():
     light((1.2, -0.6, 1.0), (0, 0, 0), 5, 0.8, (0.7, 0.8, 1))
 
 
-def noodles(loc=(0, 0, 0)):
+def noodles(loc=(0, 0, 0), plate=False, eggs=((0.022, -0.012),)):
     s = loc
-    lathe([(0, 0), (0.045, 0), (0.05, 0.012), (0.1, 0.06), (0.112, 0.085)], mat("mangkuk", (0.88, 0.87, 0.82), 0.12, coat=1), s, 0.005)
+    low = 0.045 if plate else 0
+    lathe([(0, 0), (0.07, 0), (0.08, 0.008), (0.135, 0.03), (0.15, 0.032)] if plate else [(0, 0), (0.045, 0), (0.05, 0.012), (0.1, 0.06), (0.112, 0.085)], mat("mangkuk", (0.88, 0.87, 0.82), 0.12, coat=1), s, 0.005)
     ms = [mat(f"mi{i}", c, 0.28, coat=0.5) for i, c in enumerate(((0.72, 0.38, 0.09), (0.8, 0.48, 0.14), (0.62, 0.3, 0.06)))]
     for i in range(150):
         a, r = rnd.random() * 6.28, rnd.random() ** 0.5 * 0.075
@@ -470,17 +471,19 @@ def noodles(loc=(0, 0, 0)):
             q = math.hypot(x, y)
             if q > 0.088:
                 x, y = x * 0.088 / q, y * 0.088 / q
-            pts.append((s[0] + x, s[1] + y, s[2] + 0.07 + 0.022 * (1 - (q / 0.1) ** 2) + rnd.random() * 0.016))
+            pts.append((s[0] + x, s[1] + y, s[2] - low + 0.07 + (0.036 if plate else 0.022) * (1 - (q / 0.1) ** 2) + rnd.random() * 0.016))
             d += rnd.uniform(-0.9, 0.9)
             x, y = x + math.cos(d) * 0.016, y + math.sin(d) * 0.016
         tube(pts, 0.0021, ms[i % 3])
-    egg = lathe([(0, 0.012), (0.018, 0.01), (0.034, 0.006), (0.044, 0.002), (0.047, 0)], mat("putih", (0.92, 0.9, 0.84), 0.3, 0.2, 60, coat=0.4), (s[0] + 0.022, s[1] - 0.012, s[2] + 0.104))
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.018, location=(s[0] + 0.02, s[1] - 0.014, s[2] + 0.112))
-    bpy.context.object.scale = (1, 1, 0.55)
-    done(bpy.context.object, mat("kuning", (0.95, 0.42, 0.03), 0.18, coat=1), True)
+    for ex, ey in eggs:
+        up = s[2] - low + (0.014 if plate else 0)
+        lathe([(0, 0.012), (0.018, 0.01), (0.034, 0.006), (0.044, 0.002), (0.047, 0)], mat("putih", (0.92, 0.9, 0.84), 0.3, 0.2, 60, coat=0.4), (s[0] + ex, s[1] + ey, up + 0.104))
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.018, location=(s[0] + ex - 0.002, s[1] + ey - 0.002, up + 0.112))
+        bpy.context.object.scale = (1, 1, 0.55)
+        done(bpy.context.object, mat("kuning", (0.95, 0.42, 0.03), 0.18, coat=1), True)
     for i in range(16):
         a, r = rnd.random() * 6.28, rnd.random() * 0.075
-        box((s[0] + math.cos(a) * r, s[1] + math.sin(a) * r, s[2] + 0.108), (0.008, 0.004, 0.0025), mat("bawang", (0.15, 0.42, 0.08), 0.4), (rnd.random(), rnd.random(), a), 0.0008)
+        box((s[0] + math.cos(a) * r, s[1] + math.sin(a) * r, s[2] - low + (0.014 if plate else 0) + 0.108), (0.008, 0.004, 0.0025), mat("bawang", (0.15, 0.42, 0.08), 0.4), (rnd.random(), rnd.random(), a), 0.0008)
 
 
 def insert_mi():
@@ -885,7 +888,145 @@ def lapis_motor():
     camera((0, -3.4, 1.0), (0, 0, 0.72), 85)
 
 
-SCENES = {f.__name__: f for f in (teras, kamar, kamar_kos, kamar_raka, gang_malam, insert_jalan, jalan_kota, kafe, insert_meja, lapis_motor, dapur, insert_telepon, pegang_hairdryer, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+def sheet(w, h, z, m, folds, edge=0.0, n=170):
+    """Kain rebah dilihat dari atas; folds = [(arah, rapat, tinggi, geser)]."""
+    v, f = [], []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            x, y = (i / n - 0.5) * w, (j / n - 0.5) * h
+            k = sum(a * (0.5 + 0.5 * math.sin((x * math.cos(d) + y * math.sin(d)) * r + s + 1.3 * math.sin(x * 3.1 + y * 2.3 + s))) ** 3 for d, r, a, s in folds)
+            v.append((x, y + edge * math.sin(x * 9 + 1), z + k))
+    for j in range(n):
+        for i in range(n):
+            a = j * (n + 1) + i
+            f.append((a, a + 1, a + n + 2, a + n + 1))
+    me = bpy.data.meshes.new("kain")
+    me.from_pydata(v, [], f)
+    o = bpy.data.objects.new("kain", me)
+    scene.collection.objects.link(o)
+    o.modifiers.new("s", "SOLIDIFY").thickness = 0.012
+    return done(o, m, True)
+
+
+def kasur_atas():
+    """Kasur dan bantal dilihat lurus dari atas; tokoh digambar rebah di atasnya."""
+    world((0.6, 0.65, 0.8), 0.3)
+    sheet(2.4, 3.2, 0, mat("seprai", (0.42, 0.5, 0.58), 0.95, 0.12, 60), [(0.3, 11, 0.045, 0), (1.9, 9, 0.04, 2), (2.6, 17, 0.02, 4)])
+    # bantal: menggembung di tengah, sudutnya lancip, kainnya berkerut ke tepi
+    n, v, f = 120, [], []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            x, y = i / n * 2 - 1, j / n * 2 - 1
+            up = max(0.0, (1 - x ** 4) * (1 - y ** 4)) ** 0.55
+            a = math.atan2(y, x)
+            pull = 0.05 * (1 - abs(y)) * abs(x) ** 6, 0.07 * (1 - abs(x)) * abs(y) ** 6
+            v.append(((x - math.copysign(pull[0], x)) * 0.47, 0.47 + (y - math.copysign(pull[1], y)) * 0.32, 0.03 + 0.15 * up + 0.012 * math.sin(a * 17 + 2 * math.sin(a * 3)) * up * max(abs(x), abs(y)) ** 2))
+    for j in range(n):
+        for i in range(n):
+            q = j * (n + 1) + i
+            f.append((q, q + 1, q + n + 2, q + n + 1))
+    me = bpy.data.meshes.new("bantal")
+    me.from_pydata(v, [], f)
+    o = bpy.data.objects.new("bantal", me)
+    o.rotation_euler = (0, 0, 0.03)
+    scene.collection.objects.link(o)
+    done(o, mat("bantal", (0.86, 0.84, 0.78), 0.95, 0.1, 30), True)
+    light((-1.7, 1.2, 0.9), (0, 0.1, 0), 42, 0.4, (1, 0.9, 0.78))
+    light((1.4, -0.6, 1.8), (0, 0, 0), 14, 1.0, (0.7, 0.8, 1))
+    camera((0, -0.001, 3.2), (0, 0, 0), 62)
+
+
+def lapis_selimut():
+    """Selimut tebal dari atas, penuh sampai tepi bawah; tepi atasnya terlipat."""
+    studio_light()
+    sheet(1.5, 1.2, 0, mat("selimut", (0.5, 0.17, 0.13), 0.98, 0.35, 45, vary=0.15), [(0.25, 8, 0.05, 1), (2.8, 9, 0.045, 3), (1.5, 6, 0.03, 0)], 0.008)
+    fold = sheet(1.5, 0.15, 0.13, mat("lipatan", (0.85, 0.72, 0.52), 0.98, 0.3, 45, vary=0.08), [(0.2, 11, 0.022, 1), (2.7, 12, 0.02, 2)], 0.008)
+    fold.location.y = 0.46
+    light((-1.2, 1.0, 1.0), (0, 0.2, 0), 26, 0.5, (1, 0.9, 0.8))
+    camera((0, 0.0, 2.6), (0, 0.001, 0), 72)
+
+
+def dapur_kos():
+    """Dapur kos sempit tengah malam: satu lampu gantung hangat, kompor satu tungku, kulkas kecil."""
+    world((0.05, 0.07, 0.16), 0.5)
+    tiles(4.8, 4.0, 0.4, mat("lantai", (0.45, 0.42, 0.38), 0.3, 0.05, 12, vary=0.15), mat("nat", (0.2, 0.18, 0.17), 0.9), y0=0.2)
+    box((0, 1.55, 2.4), (6, 0.1, 5.0), mat("tembok", (0.62, 0.55, 0.4), 0.9, 0.2, 8, vary=0.18), bevel=0)
+    # keramik dinding satu objek
+    v, f = [], []
+    for j in range(5):
+        for i in range(24):
+            x, z, n = -2.4 + i * 0.2, 0.98 + j * 0.2, len(v)
+            v += [(x + a * 0.097, 1.485 + b * 0.012, z + c * 0.097) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
+            f += [tuple(n + k for k in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+    me = bpy.data.meshes.new("ubin")
+    me.from_pydata(v, [], f)
+    o = bpy.data.objects.new("ubin", me)
+    scene.collection.objects.link(o)
+    done(o, mat("ubin", (0.72, 0.78, 0.72), 0.18, 0.03, 10, vary=0.1, coat=0.6), bevel=0.006)
+    box((0.35, 1.2, 0.84), (3.2, 0.66, 0.07), mat("meja", (0.3, 0.3, 0.31), 0.3, 0.05, 60, vary=0.3))
+    for x in (-0.75, 0.0, 0.75, 1.5):
+        box((x, 0.93, 0.4), (0.72, 0.03, 0.76), wood("pintu", (0.36, 0.2, 0.1)), bevel=0.012)
+    box((0.35, 1.2, 0.4), (3.2, 0.5, 0.8), wood("lemari", (0.3, 0.17, 0.09)))
+    # kulkas kecil di kiri
+    ice = mat("kulkas", (0.72, 0.2, 0.16), 0.25, coat=0.8)
+    box((-1.7, 1.15, 0.85), (0.72, 0.62, 1.7), ice, bevel=0.05)
+    box((-1.7, 0.835, 1.22), (0.7, 0.03, 0.02), mat("celah", (0.05, 0.02, 0.02), 0.8), bevel=0)
+    steel = mat("baja", (0.75, 0.75, 0.76), 0.22, 0.04, 40, metal=1)
+    for z in (1.38, 0.98):
+        box((-1.42, 0.8, z), (0.025, 0.04, 0.22), steel, bevel=0.01)
+    # kompor, wajan, lampu, rak
+    box((1.15, 1.16, 0.92), (0.46, 0.4, 0.09), steel, bevel=0.012)
+    cyl((1.15, 1.16, 0.98), 0.09, 0.03, mat("tungku", (0.03, 0.03, 0.03), 0.5))
+    iron = mat("wajan", (0.05, 0.05, 0.05), 0.35, metal=0.8)
+    lathe([(0, 0), (0.09, 0.0), (0.17, 0.07), (0.19, 0.09)], iron, (1.15, 1.16, 1.0), 0.006)
+    tube([(1.33, 1.14, 1.08), (1.45, 1.1, 1.12), (1.6, 1.05, 1.13)], 0.014, iron)
+    box((0.75, 1.4, 2.08), (1.7, 0.24, 0.04), wood("rak", (0.4, 0.23, 0.12)))
+    for i, x in enumerate((0.1, 0.4, 0.72, 1.05, 1.36)):
+        lathe([(0, 0), (0.06, 0), (0.07, 0.02), (0.07, 0.17), (0, 0.17)], mat("toples", ((0.75, 0.3, 0.12), (0.85, 0.7, 0.3), (0.3, 0.5, 0.4), (0.8, 0.8, 0.76), (0.55, 0.2, 0.2))[i], 0.25, coat=0.8), (x, 1.38, 2.1))
+        cyl((x, 1.38, 2.285), 0.06, 0.03, steel, bevel=0.005)
+    window(-0.75, 1.5, 2.25, 0.8, 0.7, wood("jendela", (0.22, 0.1, 0.05)), emit((0.04, 0.07, 0.22), 0.7), bars=False)
+    cyl((0.0, 0.75, 3.05), 0.006, 1.1, iron)
+    lathe([(0.03, 0.2), (0.06, 0.18), (0.21, 0.0)], mat("kap", (0.12, 0.28, 0.24), 0.35, coat=0.6), (0, 0.75, 2.42), 0.006)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.05, location=(0, 0.75, 2.46))
+    done(bpy.context.object, emit((1, 0.75, 0.4), 14), True)
+    bulb((0, 0.7, 2.3), 75, (1, 0.72, 0.42), 0.1)
+    light((-2.2, -2.6, 2.6), (0, 1, 1), 26, 1.4, (0.55, 0.68, 1))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+def lapis_meja_mi():
+    """Meja makan di depan tokoh dengan sepiring mi goreng dan dua telur; latar transparan."""
+    studio_light()
+    box((0, 0.02, -0.03), (1.6, 0.66, 0.05), wood("meja", (0.36, 0.19, 0.09), 0.35), bevel=0.008)
+    box((0, -0.3, -0.4), (1.6, 0.03, 0.72), wood("sisi", (0.26, 0.13, 0.06), 0.5), bevel=0.004)
+    noodles((0, -0.06, 0), plate=True, eggs=((-0.043, -0.02), (0.045, -0.024)))
+    glass = lathe([(0, 0), (0.03, 0), (0.037, 0.1), (0.037, 0.12)], mat("gelas", (0.55, 0.75, 0.8), 0.08, coat=1), (0.27, 0.04, 0), 0.003)
+    lathe([(0, 0), (0.024, 0), (0.026, 0.1), (0.012, 0.125), (0.012, 0.14), (0, 0.14)], mat("botol", (0.55, 0.05, 0.03), 0.2, coat=1), (-0.29, 0.1, 0))
+    cyl((-0.29, 0.1, 0.15), 0.014, 0.025, mat("tutup", (0.1, 0.35, 0.15), 0.4))
+    light((0.0, 0.3, 0.95), (0, -0.05, 0), 12, 0.25, (1, 0.72, 0.42))
+    camera((0, -1.12, 0.78), (0, -0.05, -0.085), 66)
+
+
+def pegang_garpu():
+    """Garpu dengan mi melilit; gagang di tengah gambar."""
+    studio_light()
+    metal = mat("garpu", (0.8, 0.8, 0.82), 0.18, metal=1)
+    tube([(0, 0, -0.13), (0, 0, 0.0), (0, 0, 0.08), (0, 0, 0.11)], 0.0045, metal)
+    box((0, 0, 0.125), (0.045, 0.008, 0.03), metal, bevel=0.004)
+    for i in range(4):
+        tube([(-0.018 + i * 0.012, 0, 0.135), (-0.018 + i * 0.012, 0, 0.165), (-0.018 + i * 0.012, 0, 0.19)], 0.0028, metal)
+    ms = [mat(f"mi{i}", c, 0.28, coat=0.5) for i, c in enumerate(((0.72, 0.38, 0.09), (0.8, 0.48, 0.14), (0.62, 0.3, 0.06)))]
+    for i in range(34):
+        z, w = 0.15 + rnd.uniform(-0.028, 0.03), 0.04 * rnd.uniform(0.75, 1.1)
+        tube([(w * math.cos(a), 0.03 * math.sin(a), z + 0.008 * math.sin(a * 2 + i)) for a in [k * 0.785 for k in range(8)]], 0.0042, ms[i % 3], True)
+    for i in range(7):
+        x = -0.035 + i * 0.012
+        d = rnd.uniform(0.05, 0.1)
+        tube([(x, -0.02, 0.14), (x + 0.008, -0.026, 0.14 - d * 0.5), (x - 0.004, -0.022, 0.14 - d)], 0.0042, ms[i % 3])
+    camera((0, -1.3, 0.0), (0, 0, 0.0), 95)
+
+
+SCENES = {f.__name__: f for f in (kasur_atas, lapis_selimut, dapur_kos, lapis_meja_mi, pegang_garpu, teras, kamar, kamar_kos, kamar_raka, gang_malam, insert_jalan, jalan_kota, kafe, insert_meja, lapis_motor, dapur, insert_telepon, pegang_hairdryer, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith(("pegang_", "lapis_"))

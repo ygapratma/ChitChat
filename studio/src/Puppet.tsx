@@ -243,7 +243,7 @@ const onHead = (x: number, turn: number, depth = 1): { x: number; squeeze: numbe
   return { x: 300 + 172 * depth * Math.sin(seen), squeeze: Math.max(0.3, Math.cos(seen) / Math.cos(theta)) };
 };
 
-export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = false }: { look: Look; state: State; lips?: Lips; breath: number; props?: Prop[]; frame: number; sit?: boolean }) => {
+export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = false, cry = false }: { /** air mata mengalir di kedua pipi */ cry?: boolean; look: Look; state: State; lips?: Lips; breath: number; props?: Prop[]; frame: number; sit?: boolean }) => {
   const { pose, face } = state;
   const turn = Math.max(-1.15, Math.min(1.15, pose.turn));
   const chest = Math.max(-1, Math.min(1, pose.chest));
@@ -305,7 +305,14 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
             <path d={`M${left.at[0] + look.glasses.rx * left.squeeze} ${left.at[1] - 8} Q${nose.at[0]} ${left.at[1] - 22} ${right.at[0] - look.glasses.rx * right.squeeze} ${right.at[1] - 8}`} fill="none" />
           </g> : null}
           {face.sweat > 0.02 ? <path transform={`translate(${462 + turn * 6} ${285 + drop * 95})`} opacity={face.sweat * (1 - drop) * 0.95} d="M0 -24 Q17 4 0 13 Q-17 4 0 -24Z" fill="#8fd0ef" stroke="#fff" strokeWidth="3" /> : null}
-          {face.tears > 0.6 ? <path transform={`translate(${right.at[0] + 25 * right.squeeze} ${right.at[1] + 38 + drop * 68})`} opacity={1 - drop} d="M0 -15 Q11 4 0 10 Q-11 4 0 -15Z" fill="#a8dcf2" /> : null}
+          {cry ? [left, right].map((eye, i) => {
+            const x = eye.at[0] + (i ? 12 : -12) * eye.squeeze, y = eye.at[1] + 34, long = 92;
+            return <g key={i}>
+              <path d={`M${x - 7} ${y} Q${x + (i ? 5 : -5)} ${y + long / 2} ${x + (i ? 3 : -3)} ${y + long} M${x + 7} ${y}`} fill="none" stroke="#bfe6f7" strokeWidth={11} strokeLinecap="round" opacity={0.75} />
+              {[0, 0.5].map((shift) => { const q = (frame / 27 + shift + i * 0.23) % 1; return <path key={shift} transform={`translate(${x + (i ? 3 : -3) * q} ${y + 10 + q * (long + 26)}) scale(1.25)`} opacity={Math.min(1, (1 - q) * 4)} d="M0 -15 Q11 4 0 10 Q-11 4 0 -15Z" fill="#dff4fc" stroke="#6fb6d6" strokeWidth={2.5} />; })}
+            </g>;
+          }) : null}
+          {face.tears > 0.6 && !cry ? <path transform={`translate(${right.at[0] + 25 * right.squeeze} ${right.at[1] + 38 + drop * 68})`} opacity={1 - drop} d="M0 -15 Q11 4 0 10 Q-11 4 0 -15Z" fill="#a8dcf2" /> : null}
         </g>
         {look.bag ? <g transform={`translate(${chest * 10} 0)`}>
           <Svg html={look.bag.strap} /><g transform={`rotate(${state.bag} ${look.bag.pivot[0]} ${look.bag.pivot[1]})`}><Svg html={look.bag.body} /></g></g> : null}
