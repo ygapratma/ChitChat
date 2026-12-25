@@ -5,6 +5,7 @@ import { simulate, type Key, type State } from "./life";
 import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
 export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean;
+  /** muncul mendadak dari luar layar (geser x, y dalam px) dengan pantulan kecil, lalu bisa pergi lagi */ pop?: { at: number; from: [number, number]; leave?: number }; /** tergantung terbalik */ upside?: boolean;
   /** tokoh menua: rupa berganti mulai `from`, dan kepala makin menunduk (`droop`) */ ages?: { from: number; look: string; droop?: number }[] };
 /** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
 export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number };
@@ -64,10 +65,13 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const line = props.lines.find((l) => l.speaker === actor.name && t >= l.start - 0.07 && t < l.start + l.env.length / fps);
   const lips = line?.lips?.[Math.max(0, Math.min(line.lips.length - 1, Math.round((t - line.start) * fps) + 2))];
   const width = (actor.height * 600) / 1400;
+  const since = actor.pop ? t - actor.pop.at : 1;
+  const away = !actor.pop ? 0 : since < 0 ? 1 : actor.pop.leave !== undefined && t >= actor.pop.leave ? Math.min(1, ((t - actor.pop.leave) / 0.22) ** 2) : Math.exp(-since * 13) * Math.cos(since * 17);
+  const move = actor.pop ? `translate(${actor.pop.from[0] * away}px, ${actor.pop.from[1] * away}px)` : "";
   const x = actor.x + (state.pose.x * width) / 600;
   return (
-    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
-      <div style={{ position: "absolute", left: "4%", top: "95.5%", display: actor.sit ? "none" : undefined, width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
+    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined, transform: actor.pop || actor.upside ? `${move}${actor.upside ? " rotate(180deg)" : ""}` : undefined }}>
+      <div style={{ position: "absolute", left: "4%", top: "95.5%", display: actor.sit || actor.upside ? "none" : undefined, width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
       <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} sit={actor.sit} />
     </div>
   );
