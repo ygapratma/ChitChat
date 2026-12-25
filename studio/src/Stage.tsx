@@ -131,9 +131,11 @@ const Air = ({ air }: { air: NonNullable<StageShot["air"]>[number] }) => {
         {Array.from({ length: 7 }, (_, i) => {
           const p = (t * 2.1 + i * 0.381) % 1;
           const row = ((i % 7) - 3) / 3;
-          const [a, b] = [long * p * 0.78, long * (p * 0.78 + 0.22)];
+          const [a, b] = [long * p * 0.7, long * (p * 0.7 + 0.3)];
           const y = (x: number) => row * (12 + (x / long) * 46) + Math.sin(x / 34 + i * 2 + t * 7) * 5;
-          return <path key={i} d={`M${a} ${y(a)} Q${(a + b) / 2} ${y((a + b) / 2) - 8} ${b} ${y(b)}`} fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" opacity={0.6 * on * Math.sin(p * Math.PI)} />;
+const d = `M${a} ${y(a)} Q${(a + b) / 2} ${y((a + b) / 2) - 8} ${b} ${y(b)}`;
+          const show = on * Math.min(1, p * 6, (1 - p) * 6);
+          return <g key={i} fill="none" strokeLinecap="round" opacity={show}><path d={d} stroke="#2c4a58" strokeWidth={13} opacity={0.35} /><path d={d} stroke="#fff" strokeWidth={8} /></g>;
         })}
       </g>
     </svg>
