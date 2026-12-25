@@ -129,7 +129,7 @@ export const Stage = (props: StageProps) => {
       ))}
       {props.next && t >= props.next.from ? (
         <AbsoluteFill style={{ background: `rgba(10,9,16,${interpolate(t - props.next.from, [0, 0.35], [0, 0.72], { extrapolateRight: "clamp" })})`, alignItems: "center" }}>
-          <div style={{ position: "absolute", top: 700, left: 120, width: 780, textAlign: "center", color: "#fff", opacity: interpolate(t - props.next.from, [0.1, 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
+          <div style={{ position: "absolute", top: 1130, left: 120, width: 780, textAlign: "center", color: "#fff", opacity: interpolate(t - props.next.from, [0.1, 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
             <div style={{ font: `900 76px/1.2 ${FONT}`, letterSpacing: 3, color: "#ffd84d" }}>{props.next.title}</div>
             <div style={{ font: `700 42px/1.4 ${FONT}`, marginTop: 14 }}>{props.next.text}</div>
           </div>
