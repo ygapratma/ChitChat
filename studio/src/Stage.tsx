@@ -18,6 +18,7 @@ export type StageShot = {
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
   /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
   /** embusan angin dari satu titik ke titik lain (px layar), misalnya pengering rambut */ air?: { at: [number, number]; to: [number, number]; from: number; until: number }[];
+  /** layar terbagi: shot kedua masuk dari kanan mulai `from` */ split?: { shot: StageShot; from: number };
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
 type Rgba = [number, number, number, number];
@@ -231,6 +232,24 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   );
 };
 
+/** Shot utama di kiri, shot kedua masuk dari kanan sampai garis miring di tengah. */
+const SplitView = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  if (!shot.split) return <ShotLayer shot={shot} props={props} />;
+  const p = easeInOut((t - shot.split.from) / 0.45);
+  const slide = (1 - p) * 640;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill><ShotLayer shot={shot} props={props} /></AbsoluteFill>
+      {p > 0 ? <>
+        <AbsoluteFill style={{ clipPath: `polygon(${570 + slide}px 0px, 1720px 0px, 1720px 1920px, ${470 + slide}px 1920px)` }}><ShotLayer shot={shot.split.shot} props={props} /></AbsoluteFill>
+        <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}><line x1={570 + slide} y1={-10} x2={470 + slide} y2={1930} stroke="#fff" strokeWidth={14} /></svg>
+      </> : null}
+    </AbsoluteFill>
+  );
+};
+
 const gradeAt = (grades: Grade[], t: number): Omit<Grade, "at" | "seconds"> => {
   const mix = (a: number[], b: number[], p: number) => a.map((v, i) => v + (b[i] - v) * p);
   let now: Omit<Grade, "at" | "seconds"> = grades[0];
@@ -280,7 +299,7 @@ export const Stage = (props: StageProps) => {
   const { subtitle, label } = LAYOUT;
   return (
     <AbsoluteFill>
-      <Graded grades={props.grades} t={t}><ShotLayer shot={shot} props={props} /></Graded>
+      <Graded grades={props.grades} t={t}><SplitView shot={shot} props={props} /></Graded>
       {phrase && line ? (
         <div style={{ position: "absolute", left: subtitle.x, top: subtitle.y, width: subtitle.width, height: subtitle.height, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
           <div style={{ font: `900 ${props.grades && phrase.mark ? 60 : 56}px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, whiteSpace: "pre-line", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{props.grades && phrase.mark ? <KeyPhrase text={phrase.text} /> : phrase.text}</div>
