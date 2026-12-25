@@ -888,13 +888,16 @@ def lapis_motor():
     camera((0, -3.4, 1.0), (0, 0, 0.72), 85)
 
 
-def sheet(w, h, z, m, folds, edge=0.0, n=170):
-    """Kain rebah dilihat dari atas; folds = [(arah, rapat, tinggi, geser)]."""
+def sheet(w, h, z, m, folds, edge=0.0, n=170, mound=None):
+    """Kain rebah dilihat dari atas; folds = [(arah, rapat, tinggi, geser)]; mound = gundukan (x, y, lebar, panjang, tinggi)."""
     v, f = [], []
     for j in range(n + 1):
         for i in range(n + 1):
             x, y = (i / n - 0.5) * w, (j / n - 0.5) * h
             k = sum(a * (0.5 + 0.5 * math.sin((x * math.cos(d) + y * math.sin(d)) * r + s + 1.3 * math.sin(x * 3.1 + y * 2.3 + s))) ** 3 for d, r, a, s in folds)
+            if mound:
+                q = ((x - mound[0]) / mound[2]) ** 2 + ((y - mound[1]) / mound[3]) ** 2
+                k = k * min(1, 0.35 + q * 0.6) + mound[4] * max(0.0, 1 - q * 0.8) ** 0.7
             v.append((x, y + edge * math.sin(x * 9 + 1), z + k))
     for j in range(n):
         for i in range(n):
@@ -939,7 +942,7 @@ def kasur_atas():
 def lapis_selimut():
     """Selimut tebal dari atas, penuh sampai tepi bawah; tepi atasnya terlipat."""
     studio_light()
-    sheet(1.5, 1.2, 0, mat("selimut", (0.5, 0.17, 0.13), 0.98, 0.35, 45, vary=0.15), [(0.25, 8, 0.05, 1), (2.8, 9, 0.045, 3), (1.5, 6, 0.03, 0)], 0.008)
+    sheet(1.5, 1.2, 0, mat("selimut", (0.5, 0.17, 0.13), 0.98, 0.35, 45, vary=0.15), [(0.25, 8, 0.05, 1), (2.8, 9, 0.045, 3), (1.5, 6, 0.03, 0)], 0.008, mound=(0, 0.1, 0.4, 0.3, 0.3))
     fold = sheet(1.5, 0.15, 0.13, mat("lipatan", (0.85, 0.72, 0.52), 0.98, 0.3, 45, vary=0.08), [(0.2, 11, 0.022, 1), (2.7, 12, 0.02, 2)], 0.008)
     fold.location.y = 0.46
     light((-1.2, 1.0, 1.0), (0, 0.2, 0), 26, 0.5, (1, 0.9, 0.8))
