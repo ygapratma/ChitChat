@@ -13,7 +13,7 @@ export type Chat = { name: string; day: string; items: { text: string; me: boole
 export type StageShot = {
   /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
-  start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
+  start: number; end: number; plate: string; zoom: number; /** skala latar di akhir shot; mengecil = tokoh berjalan ke arah kamera */ zoomTo?: number; at: [number, number]; blur?: number; tint?: string;
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
   /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
@@ -61,9 +61,12 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const lips = line?.lips?.[Math.max(0, Math.min(line.lips.length - 1, Math.round((t - line.start) * fps) + 2))];
   const width = (actor.height * 600) / 1400;
   const x = actor.x + (state.pose.x * width) / 600;
+  // bayangan menempel pada telapak; tokoh kecil punya bayangan lebih sempit
+  const sole = Math.max(look.leg.foot[0][1], look.leg.foot[1][1]);
+  const shade = Math.min(1, (sole / 1300) ** 3);
   return (
     <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
-      <div style={{ position: "absolute", left: "4%", top: "95.5%", display: actor.sit ? "none" : undefined, width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
+      <div style={{ position: "absolute", left: `${50 - 46 * shade}%`, top: `${(sole + 39) / 14 - 3}%`, display: actor.sit ? "none" : undefined, width: `${92 * shade}%`, height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
       <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} sit={actor.sit} />
     </div>
   );
@@ -180,7 +183,7 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
     <AbsoluteFill style={{ overflow: "hidden", background: "#1b1714" }}>
       <AbsoluteFill style={shot.lock ? { transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }
         : { transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` }}>
-        <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />
+        <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom * ((shot.zoomTo ?? shot.zoom) / shot.zoom) ** p} at={shot.at} blur={shot.blur} />
         {/* warna suasana hanya untuk latar: warna karakter terkunci */}
         {shot.tint ? <AbsoluteFill style={{ background: shot.tint, mixBlendMode: "soft-light" }} /> : null}
       </AbsoluteFill>

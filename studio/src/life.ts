@@ -9,7 +9,7 @@ export type Pose = {
   hip: number; lean: number; chest: number; turn: number; tilt: number; nod: number; shrug: number;
   left: Point; right: Point; wristL: number; wristR: number;
 };
-export type Key = Partial<Pose> & { t: number; mood?: string; /** ubahan halus di atas mood */ face?: Partial<Face>; look?: Point; walk?: number; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; knockL?: number; handL?: string; handR?: string };
+export type Key = Partial<Pose> & { t: number; mood?: string; /** ubahan halus di atas mood */ face?: Partial<Face>; look?: Point; walk?: number; /** 0..1: berjalan ke arah kamera, melangkah di tempat */ march?: number; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; knockL?: number; handL?: string; handR?: string };
 
 /** jari 1-4 (0 lurus..1 mengepal), renggang, sudut jempol */
 export const HANDS: Record<string, number[]> = {
@@ -58,6 +58,8 @@ const FACE_KEYS = ["open", "browY", "browTilt", "smile", "lookX", "lookY", "mout
 const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 const SUB = 8;
 const STRIDE = 92;
+/** langkah ganda per detik saat berjalan ke arah kamera */
+const MARCH = 0.85;
 
 /** `voice(t)` 0..1: keras suara tokoh ini, untuk anggukan dan tekanan kata. */
 export function simulate(keys: Key[], seconds: number, fps: number, seed: number, voice: (t: number) => number): State[] {
@@ -111,6 +113,8 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
   const bag = new Spring(0, { f: 1.1, z: 0.45, lead: 0 });
   const hem = new Spring(0, { f: 1.4, z: 0.7, lead: 0 });
   const pace = new Spring(0, { f: 3, z: 1, lead: 0 });
+  const march = new Spring(goalAt(0, (k) => k.march, 0), { f: 1.4, z: 1, lead: 0 });
+  let steps = 0;
   const wave = (t: number, speed: number, k: number) => Math.sin(t * speed + seed * k) * 0.6 + Math.sin(t * speed * 1.73 + seed * k * 2.3) * 0.4;
   let facing = 0;
   const turns = sorted.filter((k) => {
@@ -145,6 +149,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
       speed = (x - xBefore) / dt;
       xBefore = x;
       pace.step(Math.min(1, Math.abs(speed) / 160), dt);
+      steps += Math.max(0, march.step(goalAt(t, (k) => k.march, 0), dt)) * MARCH * dt;
       const head = s.turn.y * 20 + s.tilt.y * 5 + s.lean.y * 7 + x;
       headSpeed = (head - headBefore) / dt;
       headBefore = head;
@@ -154,10 +159,12 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
     }
     const x = walkAt(t);
     const amount = Math.max(0, pace.y);
+    const onward = Math.max(0, Math.min(1, march.y));
+    const sway = Math.sin(steps * 2 * Math.PI) * onward;
     const foot = (offset: number): Point => {
       const p = (((x / (STRIDE * 2) + offset) % 1) + 1) % 1;
       const dir = p < 0.5 ? 0.5 - p * 2 : p * 2 - 1.5;
-      return [dir * STRIDE * amount, p < 0.5 ? 0 : -Math.sin((p - 0.5) * 2 * Math.PI) * 46 * amount];
+      return [dir * STRIDE * amount, (p < 0.5 ? 0 : -Math.sin((p - 0.5) * 2 * Math.PI) * 46 * amount) - Math.max(0, offset ? -sway : sway) * 44];
     };
     const values = faces.map((f) => f.y);
     const feel = Object.fromEntries(FACE_KEYS.map((key, i) => [key, values[i]])) as Face;
@@ -167,9 +174,9 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
     const jitter = (k: number) => (Math.abs(Math.sin(dart * 127.1 + k * 311.7) * 43758.5453) % 1) - 0.5;
     out.push({
       pose: {
-        x, hip: s.hip.y + wave(t, 0.4, 3) * 1.6, lean: s.lean.y + wave(t, 0.45, 9) * 0.12 + speed * 0.012,
+        x, hip: s.hip.y + wave(t, 0.4, 3) * 1.6 - sway * 7, lean: s.lean.y + wave(t, 0.45, 9) * 0.12 + speed * 0.012,
         chest: s.chest.y + wave(t, 0.4, 4) * 0.012, turn: s.turn.y + wave(t, 0.4, 1) * 0.018,
-        tilt: s.tilt.y + wave(t, 0.4, 7) * 0.25, nod: s.nod.y + stress.y * 0.16,
+        tilt: s.tilt.y + wave(t, 0.4, 7) * 0.25 + sway * 1.1, nod: s.nod.y + stress.y * 0.16,
         shrug: s.shrug.y,
         left: [s.lx.y + pull(t, "knockL") * 95, s.ly.y - stress.y * 3],
         right: [s.rx.y - pull(t, "knock") * 95, s.ry.y - stress.y * 4],
@@ -183,7 +190,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
       },
       handL: left.map((f) => f.y), handR: right.map((f) => f.y),
       hair: Math.max(-5, Math.min(5, hair.y)), bag: Math.max(-14, Math.min(14, bag.y)), hem: Math.max(-7, Math.min(7, hem.y)),
-      feet: [foot(0), foot(0.5)], bob: Math.abs(Math.sin((x / (STRIDE * 2)) * 2 * Math.PI)) * 9 * amount,
+      feet: [foot(0), foot(0.5)], bob: Math.abs(Math.sin((x / (STRIDE * 2)) * 2 * Math.PI)) * 9 * amount + Math.abs(sway) * 10,
       stretch: 1 - s.nod.v * 0.002,
     });
   }

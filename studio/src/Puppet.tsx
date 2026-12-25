@@ -17,6 +17,7 @@ export type Look = {
   /** garis mata (keriput) yang ikut menoleh, digambar dengan mata di 0,0 */ eyeMarks?: { left: string; right: string };
   /** kacamata mengikuti arah kepala */ glasses?: { color: string; lens: string; rx: number; ry: number; chain?: string };
   /** tas: tali diam di bahu, kantong mengayun dari pivot */ bag?: { strap: string; body: string; pivot: Point };
+  /** kain saku celana, digambar di atas tangan supaya tangan bisa masuk */ pocket?: string;
   /** kaki bersendi; sepatu digambar dengan mata kaki di 0,0 */
   leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; skirt?: boolean };
 };
@@ -323,6 +324,7 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
         {sit ? <g transform={`translate(0 ${-lift})`}><Lap look={look} feet={state.feet} /></g> : null}
         <Arm look={look} side="left" target={pose.left} shape={held("left") ? HANDS.pegang : state.handL} wrist={pose.wristL} shoulder={shoulder(look.arm.left)} prop={held("left")} />
         <Arm look={look} side="right" target={pose.right} shape={held("right") ? HANDS.pegang : state.handR} wrist={pose.wristR} shoulder={shoulder(look.arm.right)} prop={held("right")} />
+        {look.pocket ? <Svg html={look.pocket} /> : null}
       </g>
     </svg>
   );

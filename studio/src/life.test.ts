@@ -38,3 +38,12 @@ test("tidak ada nilai rusak dan bentuk tangan lengkap", () => {
   assert.ok(Object.values(HANDS).every((h) => h.length === 6));
   assert.ok(!JSON.stringify(run([{ t: 0, mood: "panik" }, { t: 0.1, mood: "haru", turn: -1, nod: 1 }])).includes("null"));
 });
+
+test("berjalan ke arah kamera: kaki bergantian terangkat, badan tetap di tempat", () => {
+  const states = simulate([{ t: 0, march: 1 }, { t: 3, march: 0 }], 5, 30, 1, () => 0);
+  const lifted = (side: 0 | 1) => states.slice(0, 80).filter((s) => s.feet[side][1] < -15).length;
+  assert.ok(lifted(0) > 10 && lifted(1) > 10);
+  assert.ok(states.every((s) => !(s.feet[0][1] < -1 && s.feet[1][1] < -1)));
+  assert.ok(states.every((s) => s.pose.x === 0));
+  assert.ok(Math.abs(states.at(-1)!.feet[0][1]) < 1 && Math.abs(states.at(-1)!.feet[1][1]) < 1);
+});
