@@ -18,7 +18,7 @@ export type StageShot = {
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
   /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
 };
-export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
+export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean; /** turunkan teks sekian px, supaya tangan tetap terlihat */ down?: number }[] };
 type Rgba = [number, number, number, number];
 /** Warna adegan mengikuti emosi. Berlaku mulai `at`, berubah selama `seconds` dari nada sebelumnya. */
 export type Grade = { at: number; seconds: number; sat: number; bright: number; top: Rgba; bottom: Rgba; /** cahaya: x, y, jari-jari */ glow: [number, number, number]; light: Rgba; /** tepi gelap 0..1 */ edge: number };
@@ -259,7 +259,7 @@ export const Stage = (props: StageProps) => {
     <AbsoluteFill>
       <Graded grades={props.grades} t={t}><ShotLayer shot={shot} props={props} /></Graded>
       {phrase && line ? (
-        <div style={{ position: "absolute", left: subtitle.x, top: subtitle.y, width: subtitle.width, height: subtitle.height, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
+        <div style={{ position: "absolute", left: subtitle.x, top: subtitle.y + (phrase.down ?? 0), width: subtitle.width, height: subtitle.height, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
           <div style={{ font: `900 ${props.grades && phrase.mark ? 60 : 56}px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, whiteSpace: "pre-line", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{props.grades && phrase.mark ? <KeyPhrase text={phrase.text} /> : phrase.text}</div>
         </div>
       ) : null}
