@@ -879,7 +879,7 @@ def lapis_motor():
         o = cyl((s * 0.375, 0.115, 1.35), 0.06, 0.014, dark, (math.pi / 2, 0, 0), 0.005)
         o.scale = (1.25, 0.85, 1)
         bpy.ops.mesh.primitive_uv_sphere_add(radius=0.034, location=(s * 0.18, 0.05, 0.86))
-        done(bpy.context.object, emit((1, 0.42, 0.06), 0.8), True)
+        done(bpy.context.object, emit((1, 0.2, 0.0), 0.3), True)
     light((0.8, -1.4, 2.0), (0, 0, 0.8), 14, 0.6, (1, 0.8, 0.55))
     light((-1.2, -0.8, 1.6), (0, 0, 0.8), 9, 0.6, (0.6, 0.75, 1))
     camera((0, -3.4, 1.0), (0, 0, 0.72), 85)
