@@ -767,9 +767,18 @@ def kafe():
     box((0, 0.8, -0.05), (7, 7, 0.1), wood("lantai", (0.3, 0.17, 0.09), 0.4), bevel=0)
     brick = mat("bata", (0.42, 0.17, 0.11), 0.92, 0.4, 14, vary=0.4)
     box((0, 3.0, 2.4), (7.5, 0.1, 5.0), mat("nat", (0.32, 0.26, 0.22), 0.95), bevel=0)
+    # satu objek untuk semua bata: membuatnya satu per satu sangat lambat
+    v, f = [], []
     for j in range(44):
         for i in range(27):
-            box((-3.6 + i * 0.275 + (j % 2) * 0.137, 2.94, 0.05 + j * 0.1), (0.262, 0.05, 0.087), brick, bevel=0.004)
+            x, z, n = -3.6 + i * 0.275 + (j % 2) * 0.137, 0.05 + j * 0.1, len(v)
+            v += [(x + a * 0.131, 2.94 + b * 0.025, z + c * 0.0435) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
+            f += [tuple(n + k for k in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+    me = bpy.data.meshes.new("bata")
+    me.from_pydata(v, [], f)
+    o = bpy.data.objects.new("bata", me)
+    scene.collection.objects.link(o)
+    done(o, brick, bevel=0.004)
     top = wood("meja", (0.48, 0.28, 0.13), 0.35)
     iron = mat("besi", (0.04, 0.04, 0.045), 0.45, metal=0.6)
     box((0.15, 1.75, 0.76), (3.0, 0.85, 0.07), top, bevel=0.012)

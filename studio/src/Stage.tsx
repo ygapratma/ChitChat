@@ -18,6 +18,7 @@ export type StageShot = {
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
   /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
   /** embusan angin dari satu titik ke titik lain (px layar), misalnya pengering rambut */ air?: { at: [number, number]; to: [number, number]; from: number; until: number }[];
+  /** latar melaju ke arah penonton tanpa putus: putaran per detik */ rush?: number;
   /** layar terbagi: shot kedua masuk dari kanan mulai `from` */ split?: { shot: StageShot; from: number };
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
@@ -206,7 +207,12 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
     <AbsoluteFill style={{ overflow: "hidden", background: "#1b1714" }}>
       <AbsoluteFill style={shot.lock ? { transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }
         : { transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` }}>
-        <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />
+        {shot.rush ? [0, 0.5].map((shift) => {
+          const q = (((t - shot.start) * shot.rush! + shift) % 1 + 1) % 1;
+          return <AbsoluteFill key={shift} style={{ opacity: shift ? 1 - Math.abs(q * 2 - 1) : 1, zIndex: shift ? 1 : 0 }}>
+            <Plate file={shot.plate} zoom={shot.zoom * (1 + q * 0.7)} at={shot.at} blur={shot.blur} />
+          </AbsoluteFill>;
+        }) : <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />}
         {/* warna suasana hanya untuk latar: warna karakter terkunci */}
         {shot.tint ? <AbsoluteFill style={{ background: shot.tint, mixBlendMode: "soft-light" }} /> : null}
       </AbsoluteFill>
