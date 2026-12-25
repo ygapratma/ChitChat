@@ -593,7 +593,201 @@ def pegang_sutil():
     camera((0, -0.9, 0), (0, 0, 0), 85)
 
 
-SCENES = {f.__name__: f for f in (teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+def ball(loc, s, m, rot=(0, 0, 0), bump=0.0):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1, location=loc, rotation=rot)
+    o = bpy.context.object
+    o.scale = s
+    if bump:
+        tx = bpy.data.textures.new("n", "CLOUDS")
+        tx.noise_scale = 0.6
+        mod = o.modifiers.new("d", "DISPLACE")
+        mod.texture, mod.strength = tx, bump
+    return done(o, m, True)
+
+
+def bowl(s, color, r=0.112):
+    k = r / 0.112
+    lathe([(0, 0), (0.045 * k, 0), (0.05 * k, 0.01), (0.092 * k, 0.045), (r, 0.082)], mat("mangkuk", color, 0.12, coat=1), s, 0.005)
+
+
+def scatter(n, r, seed):
+    g = random.Random(seed)
+    for _ in range(n):
+        a, d = g.random() * 6.28, g.random() ** 0.5 * r
+        yield math.cos(a) * d, math.sin(a) * d, g.random() * 6.28, g
+
+
+def sop(s=(0, 0, 0)):
+    """Sop ayam: kuah bening, wortel, kentang, ayam, daun bawang."""
+    bowl(s, (0.88, 0.88, 0.84))
+    cyl((s[0], s[1], s[2] + 0.066), 0.1, 0.002, mat("kuah", (0.72, 0.46, 0.13), 0.05, coat=1))
+    wortel, kentang, ayam, daun = mat("wortel", (0.9, 0.3, 0.03), 0.3, coat=0.6), mat("kentang", (0.85, 0.66, 0.28), 0.45, coat=0.4), mat("ayam", (0.74, 0.5, 0.28), 0.5, 0.5, 60, vary=0.25, coat=0.3), mat("daun", (0.12, 0.4, 0.07), 0.4)
+    for x, y, a, g in scatter(9, 0.078, 3):
+        cyl((s[0] + x, s[1] + y, s[2] + 0.069), 0.014, 0.007, wortel, (g.uniform(-0.4, 0.4), g.uniform(-0.4, 0.4), a), 0.001)
+    for x, y, a, g in scatter(7, 0.075, 8):
+        box((s[0] + x, s[1] + y, s[2] + 0.068), (0.024, 0.02, 0.018), kentang, (g.random(), g.random(), a), 0.003)
+    for x, y, a in ((-0.02, 0.012, 0.4), (0.034, -0.018, 2.0)):
+        ball((s[0] + x, s[1] + y, s[2] + 0.072), (0.03, 0.02, 0.014), ayam, (0, 0, a), 0.12)
+    for x, y, a, g in scatter(26, 0.088, 5):
+        box((s[0] + x, s[1] + y, s[2] + 0.073), (0.008, 0.004, 0.002), daun, (g.random() * 0.5, g.random() * 0.5, a), 0.0006)
+
+
+def rendang(s=(0, 0, 0)):
+    lathe([(0, 0), (0.06, 0), (0.066, 0.006), (0.115, 0.022), (0.118, 0.024)], mat("piring", (0.86, 0.88, 0.86), 0.12, coat=1), s, 0.004)
+    daging = mat("rendang", (0.16, 0.05, 0.018), 0.45, 0.9, 45, vary=0.5, coat=0.5)
+    cyl((s[0], s[1], s[2] + 0.014), 0.075, 0.006, mat("bumbu", (0.2, 0.07, 0.02), 0.4, 1, 50, vary=0.5, coat=0.6), bevel=0.003)
+    for x, y, a, g in scatter(13, 0.052, 12):
+        ball((s[0] + x, s[1] + y, s[2] + 0.027 + g.random() * 0.018), (0.027, 0.019, 0.015), daging, (g.random(), g.random(), a), 0.28)
+    for i in range(3):
+        tube([(s[0] - 0.03 + i * 0.03, s[1] - 0.03, s[2] + 0.05), (s[0] - 0.01 + i * 0.025, s[1], s[2] + 0.056), (s[0] + i * 0.02, s[1] + 0.03, s[2] + 0.048)], 0.003, mat("cabai", (0.7, 0.03, 0.02), 0.25, coat=0.8))
+
+
+def bubur(s=(0, 0, 0)):
+    bowl(s, (0.55, 0.72, 0.74), 0.104)
+    ball((s[0], s[1], s[2] + 0.062), (0.09, 0.09, 0.012), mat("bubur", (0.88, 0.85, 0.76), 0.35, 0.5, 30, coat=0.4), (0, 0, 0), 0.05)
+    for x, y, a, g in scatter(34, 0.03, 6):
+        tube([(s[0] + x - 0.026, s[1] + y, s[2] + 0.077), (s[0] + x - 0.02, s[1] + y + 0.006, s[2] + 0.08), (s[0] + x - 0.01, s[1] + y + 0.01, s[2] + 0.077)], 0.0016, mat("suwir", (0.75, 0.5, 0.26), 0.5))
+    for x, y, a, g in scatter(26, 0.028, 9):
+        box((s[0] + x + 0.034, s[1] + y, s[2] + 0.077), (0.007, 0.004, 0.002), mat("daun", (0.12, 0.42, 0.07), 0.4), (0, 0, a), 0.0006)
+    for x, y, a, g in scatter(18, 0.02, 10):
+        ball((s[0] + x + 0.004, s[1] + y - 0.045, s[2] + 0.077), (0.005, 0.005, 0.004), mat("kacang", (0.68, 0.4, 0.14), 0.4))
+
+
+def panci(s=(0, 0, 0), lid=True):
+    alu = mat("alumunium", (0.72, 0.73, 0.75), 0.3, 0.08, 90, metal=1)
+    hitam = mat("pegangan", (0.03, 0.03, 0.03), 0.4)
+    lathe([(0, 0), (0.108, 0), (0.115, 0.006), (0.117, 0.115), (0.123, 0.118)], alu, s, 0.003)
+    for d in (-1, 1):
+        tube([(s[0] + d * 0.115, s[1] - 0.03, s[2] + 0.088), (s[0] + d * 0.15, s[1] - 0.026, s[2] + 0.092), (s[0] + d * 0.15, s[1] + 0.026, s[2] + 0.092), (s[0] + d * 0.115, s[1] + 0.03, s[2] + 0.088)], 0.007, hitam)
+    if lid:
+        lathe([(0.123, 0.12), (0.115, 0.125), (0.07, 0.142), (0.0, 0.15)], alu, s, 0.002)
+        cyl((s[0], s[1], s[2] + 0.158), 0.008, 0.016, hitam)
+        cyl((s[0], s[1], s[2] + 0.17), 0.02, 0.012, hitam, bevel=0.004)
+
+
+def insert_sop():
+    table()
+    sop((0, 0, 0))
+    spoon()
+    camera((0.0, -0.5, 0.42), (0.0, 0.0, 0.035), 44, 4, (0, -0.03, 0.07))
+
+
+def insert_rendang():
+    table()
+    rendang((0, 0, 0))
+    camera((0.0, -0.5, 0.42), (0.0, 0.0, 0.035), 44, 4, (0, -0.03, 0.04))
+
+
+def insert_bubur():
+    table()
+    bubur((0, 0, 0))
+    spoon()
+    camera((0.0, -0.5, 0.42), (0.0, 0.0, 0.035), 45, 4, (0, -0.03, 0.07))
+
+
+def spoon():
+    metal = mat("sendok", (0.8, 0.8, 0.8), 0.18, metal=1)
+    tube([(0.16, -0.13, 0.004), (0.158, -0.05, 0.007), (0.155, 0.02, 0.005)], 0.0035, metal)
+    ball((0.154, 0.045, 0.007), (0.017, 0.026, 0.005), metal)
+
+
+def phone(image, loc=(0, 0), rot=0.07):
+    box((loc[0], loc[1], 0.0055), (0.112, 0.226, 0.011), mat("bodi", (0.02, 0.02, 0.025), 0.2, coat=1), (0, 0, rot), 0.005)
+    o = textured(0.104, 0.218, image, (loc[0], loc[1], 0.0114), (0, 0, rot), rough=0.12)
+    n = o.data.materials[0].node_tree
+    b = n.nodes["Principled BSDF"]
+    n.links.new(next(x for x in n.nodes if x.type == "TEX_IMAGE").outputs[0], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = 0.75
+
+
+def insert_ketik():
+    """HP Mama: pesan sudah diketik, belum dikirim."""
+    table()
+    phone("ketik.png")
+    camera((0.0, -0.17, 0.43), (0.004, -0.018, 0.0), 50, 6)
+
+
+def insert_panggilan():
+    """HP Bu Lastri menyala di meja, di sebelah panci."""
+    table()
+    phone("panggilan.png", (-0.01, -0.03), -0.06)
+    panci((0.12, 0.21, 0))
+    camera((0.0, -0.24, 0.43), (0.004, -0.008, 0.0), 46, 5, (-0.01, -0.03, 0.01))
+
+
+def pegang_sop():
+    studio_light()
+    sop((0, 0, -0.04))
+    camera((0, -0.85, 0.3), (0, 0, 0), 95)
+
+
+def pegang_rendang():
+    studio_light()
+    rendang((0, 0, -0.02))
+    camera((0, -0.85, 0.3), (0, 0, 0), 95)
+
+
+def pegang_tumpuk():
+    """Tumpukan makanan di nampan."""
+    studio_light()
+    box((0, 0, -0.085), (0.34, 0.2, 0.012), wood("nampan", (0.42, 0.22, 0.09)), bevel=0.004)
+    sop((-0.06, 0.02, -0.078))
+    rendang((0.075, -0.01, -0.076))
+    box((0.0, 0.02, 0.012), (0.24, 0.13, 0.006), wood("nampan2", (0.36, 0.19, 0.08)), bevel=0.002)
+    bubur((0.0, 0.02, 0.015))
+    camera((0, -0.9, 0.26), (0, 0, 0), 78)
+
+
+def pegang_panci():
+    studio_light()
+    panci((0, 0, -0.08))
+    camera((0, -0.9, 0.16), (0, 0, 0), 90)
+
+
+def paha(loc, rot, i=0):
+    """Paha ayam goreng."""
+    kulit = mat(f"kulit{i}", ((0.85, 0.42, 0.10), (0.78, 0.36, 0.08), (0.9, 0.48, 0.13))[i % 3], 0.5, 1, 55, vary=0.45, coat=0.35)
+    tulang = mat("tulang", (0.86, 0.78, 0.62), 0.45)
+    grup = [ball((0, 0, 0), (0.03, 0.026, 0.026), kulit, bump=0.16), ball((0.024, 0, 0), (0.026, 0.017, 0.017), kulit, bump=0.14), ball((0.078, 0.004, 0), (0.007, 0.006, 0.006), tulang), ball((0.078, -0.004, 0), (0.007, 0.006, 0.006), tulang), cyl((0.058, 0, 0), 0.0055, 0.04, tulang, (0, math.pi / 2, 0))]
+    m = Matrix.Translation(Vector(loc)) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X")
+    bpy.context.view_layer.update()
+    for o in grup:
+        o.matrix_world = m @ o.matrix_world
+
+
+def ayam(n, s=(0, 0, 0)):
+    """Sop dengan n paha ayam yang makin menumpuk."""
+    sop(s)
+    tempat = [(-0.03, -0.025, 0.09, 0.3, 0.2), (0.03, 0.02, 0.092, -0.3, 2.6), (0.035, -0.04, 0.095, 0.0, -0.6), (-0.045, 0.035, 0.1, -0.2, 1.7), (0.0, -0.01, 0.13, -0.5, -1.2), (0.03, 0.02, 0.137, -0.3, 0.9), (-0.035, 0.015, 0.14, -0.35, 3.0), (0.0, 0.0, 0.176, -0.7, 0.4)]
+    for i, (x, y, z, b, c) in enumerate(tempat[:n]):
+        paha((s[0] + x, s[1] + y, s[2] + z), (i * 0.7, b, c), i)
+
+
+def insert_ayam1():
+    table()
+    ayam(2)
+    camera((0.0, -0.56, 0.44), (0.0, 0.0, 0.045), 48, 4, (0, -0.03, 0.09))
+
+
+def insert_ayam2():
+    table()
+    ayam(8)
+    camera((0.0, -0.56, 0.52), (0.0, 0.0, 0.07), 46, 5, (0, -0.03, 0.12))
+
+
+def pegang_ayam():
+    studio_light()
+    ayam(8, (0, 0, -0.08))
+    camera((0, -0.85, 0.28), (0, 0, 0), 85)
+
+
+def pegang_bubur():
+    studio_light()
+    bubur((0, 0, -0.04))
+    camera((0, -0.85, 0.3), (0, 0, 0), 95)
+
+
+SCENES = {f.__name__: f for f in (insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")
