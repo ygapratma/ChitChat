@@ -679,9 +679,9 @@ def pegang_sutil():
     camera((0, -0.9, 0), (0, 0, 0), 85)
 
 
-def lettering(text, loc, size, m, rot=(math.pi / 2, 0, 0)):
+def lettering(text, loc, size, m, rot=(math.pi / 2, 0, 0), depth=0.004):
     cu = bpy.data.curves.new("tulisan", "FONT")
-    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = text, size, 0.004, "CENTER", "CENTER"
+    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = text, size, depth, "CENTER", "CENTER"
     o = bpy.data.objects.new("tulisan", cu)
     o.location, o.rotation_euler = loc, rot
     scene.collection.objects.link(o)
@@ -734,7 +734,7 @@ def insert_jalan():
     """Papan nama jalan dari dekat."""
     gang_malam()
     light((-1.7, -0.9, 2.9), (-1.55, 0.9, 2.4), 26, 0.5, (1, 0.9, 0.75))
-    camera((-1.62, -1.55, 1.98), (-1.55, 0.9, 2.3), 46, 2.8, (-1.55, 0.9, 2.42))
+    camera((-1.62, -1.55, 1.98), (-1.55, 0.9, 2.3), 33, 2.8, (-1.55, 0.9, 2.42))
 
 
 def jalan_kota():
@@ -797,7 +797,7 @@ def kafe():
             box((x, y + back * 0.185, 0.84), (0.42, 0.03, 0.2), seat, bevel=0.012)
         lathe([(0, 0), (0.03, 0), (0.036, 0.11), (0.033, 0.11), (0.028, 0.008), (0, 0.008)], mat("gelas", (0.75, 0.85, 0.88), 0.08, coat=1), (x, 1.6, 0.796))
     box((0.15, 1.62, 0.87), (0.32, 0.02, 0.15), mat("kartu", (0.95, 0.92, 0.82), 0.8), (-0.2, 0, 0), 0.003)
-    lettering("RESERVASI\nRaka, 8 orang", (0.15, 1.598, 0.873), 0.034, mat("tinta", (0.08, 0.06, 0.05), 0.6), (math.pi / 2 - 0.2, 0, 0))
+    lettering("RESERVASI\nRaka, 8 orang", (0.15, 1.598, 0.873), 0.034, mat("tinta", (0.08, 0.06, 0.05), 0.6), (math.pi / 2 - 0.2, 0, 0), 0.0004)
     for x in (-0.9, 0.15, 1.2):
         cyl((x, 1.75, 3.1), 0.006, 1.7, iron)
         lathe([(0.03, 0.17), (0.05, 0.15), (0.17, 0.0)], mat("kap", (0.05, 0.16, 0.13), 0.35, coat=0.4), (x, 1.75, 2.1), 0.006)
@@ -858,7 +858,7 @@ def kamar_raka():
 def lapis_motor():
     """Bagian depan skuter tanpa merek, latar transparan; pengendara digambar di belakangnya."""
     studio_light()
-    paint = mat("cat", (0.02, 0.32, 0.36), 0.2, coat=1)
+    paint = mat("cat", (0.004, 0.13, 0.17), 0.2, coat=1)
     cream = mat("krem", (0.88, 0.82, 0.66), 0.3, coat=0.6)
     dark = mat("karet", (0.03, 0.03, 0.035), 0.6)
     chrome = mat("krom", (0.8, 0.8, 0.82), 0.12, metal=1)
@@ -880,8 +880,8 @@ def lapis_motor():
         o.scale = (1.25, 0.85, 1)
         bpy.ops.mesh.primitive_uv_sphere_add(radius=0.034, location=(s * 0.18, 0.05, 0.86))
         done(bpy.context.object, emit((1, 0.42, 0.06), 0.8), True)
-    light((0.8, -1.4, 2.0), (0, 0, 0.8), 40, 0.6, (1, 0.8, 0.55))
-    light((-1.2, -0.8, 1.6), (0, 0, 0.8), 25, 0.6, (0.6, 0.75, 1))
+    light((0.8, -1.4, 2.0), (0, 0, 0.8), 14, 0.6, (1, 0.8, 0.55))
+    light((-1.2, -0.8, 1.6), (0, 0, 0.8), 9, 0.6, (0.6, 0.75, 1))
     camera((0, -3.4, 1.0), (0, 0, 0.72), 85)
 
 
