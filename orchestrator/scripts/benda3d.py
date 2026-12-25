@@ -708,10 +708,9 @@ def insert_ketik():
 
 
 def insert_panggilan():
-    """HP Bu Lastri menyala di meja, di sebelah panci."""
+    """HP Bu Lastri menyala di meja."""
     table()
     phone("panggilan.png", (-0.01, -0.03), -0.06)
-    panci((0.12, 0.21, 0))
     camera((0.0, -0.24, 0.43), (0.004, -0.008, 0.0), 46, 5, (-0.01, -0.03, 0.01))
 
 
