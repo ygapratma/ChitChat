@@ -297,6 +297,56 @@ def teras(angle=0.0):
     camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
 
 
+def kamar_kos():
+    """Kamar kos malam yang berantakan: lemari bercermin, kasur, jam dinding pukul tujuh, lampu gantung kecil."""
+    world((0.06, 0.08, 0.18), 0.5)
+    tiles(4.8, 4.0, 0.4, mat("keramik", (0.6, 0.52, 0.44), 0.25, 0.04, 12, vary=0.12), mat("nat", (0.3, 0.26, 0.23), 0.9), y0=0.2)
+    box((0, 1.55, 2.4), (6, 0.1, 5.0), mat("tembok", (0.3, 0.5, 0.52), 0.9, 0.15, 9, vary=0.14), bevel=0)
+    box((0, 1.49, 0.07), (6, 0.03, 0.14), wood("plint", (0.24, 0.13, 0.07)), bevel=0.004)
+    # lemari dan cermin
+    w = wood("lemari", (0.42, 0.24, 0.12))
+    box((-1.35, 1.2, 1.1), (1.0, 0.55, 2.2), w, bevel=0.012)
+    for x in (-1.6, -1.1):
+        box((x, 0.915, 1.1), (0.47, 0.025, 2.08), wood("pintu", (0.5, 0.3, 0.16)), bevel=0.01)
+    box((-1.6, 0.9, 1.3), (0.34, 0.01, 1.4), mat("cermin", (0.75, 0.8, 0.82), 0.04, metal=1), bevel=0.002)
+    knob = mat("gagang", (0.8, 0.65, 0.35), 0.25, metal=1)
+    for x in (-1.39, -1.31):
+        cyl((x, 0.89, 1.05), 0.016, 0.04, knob, (math.pi / 2, 0, 0))
+    for i, c in enumerate(((0.75, 0.3, 0.2), (0.85, 0.75, 0.5))):
+        box((-1.35 + i * 0.05, 1.15, 2.28 + i * 0.15), (0.6 - i * 0.12, 0.4, 0.15), mat("dus", c, 0.85, 0.15, 30, vary=0.15), (0, 0, 0.08 * i), 0.012)
+    # kasur
+    box((1.05, 0.95, 0.17), (1.9, 1.05, 0.34), wood("dipan", (0.36, 0.2, 0.1)), bevel=0.02)
+    box((1.05, 0.93, 0.42), (1.85, 1.0, 0.2), mat("kasur", (0.85, 0.8, 0.7), 0.95, 0.3, 26, vary=0.1), bevel=0.07)
+    box((0.75, 0.88, 0.54), (1.2, 0.95, 0.07), mat("selimut", (0.8, 0.42, 0.18), 0.98, 0.6, 14, vary=0.25), (0, 0.02, 0.1), 0.03)
+    cloth((0.75, 0.42, 0.55), 1.2, 0.36, mat("selimut2", (0.8, 0.42, 0.18), 0.98, 0.3, 40, vary=0.25), 3.5, 0.03)
+    box((1.65, 1.15, 0.6), (0.6, 0.42, 0.17), mat("bantal", (0.35, 0.5, 0.65), 0.95, 0.25, 14, vary=0.15), (0, 0, 0.15), 0.075)
+    for x, y, c, a in ((0.45, 0.85, (0.15, 0.25, 0.5), 0.4), (0.95, 0.75, (0.75, 0.72, 0.66), -0.5)):
+        box((x, y, 0.6), (0.36, 0.28, 0.05), mat("baju", c, 0.98, 0.9, 11, vary=0.35), (0.05, 0, a), 0.022)
+    # jam pukul tujuh
+    cyl((0.0, 1.47, 2.28), 0.19, 0.04, wood("jam", (0.3, 0.15, 0.07)), (math.pi / 2, 0, 0), 0.008)
+    cyl((0.0, 1.452, 2.28), 0.165, 0.02, mat("muka", (0.93, 0.91, 0.84), 0.5), (math.pi / 2, 0, 0))
+    ink = mat("jarum", (0.04, 0.04, 0.05), 0.4)
+    for i in range(12):
+        a = i * math.pi / 6
+        box((0.14 * math.sin(a), 1.438, 2.28 + 0.14 * math.cos(a)), (0.008, 0.006, 0.026), ink, (0, a, 0), 0)
+    for a, long, thick in ((7 * math.pi / 6, 0.085, 0.014), (0.05, 0.125, 0.009)):
+        box((long / 2 * math.sin(a), 1.434, 2.28 + long / 2 * math.cos(a)), (thick, 0.006, long), ink, (0, a, 0), 0)
+    window(1.05, 1.5, 1.72, 1.0, 0.85, wood("jendela", (0.24, 0.11, 0.05)), emit((0.05, 0.09, 0.26), 0.7), bars=False)
+    for x in (0.52, 1.58):
+        cloth((x, 1.41, 2.27), 0.34, 1.1, mat("gorden", (0.72, 0.36, 0.3), 0.95, 0.1, 50, vary=0.2), 3.5, 0.03)
+    cyl((1.05, 1.41, 2.28), 0.012, 1.6, knob, (0, math.pi / 2, 0))
+    wire = [(-2.2 + i * 0.2, 1.42, 2.72 + 0.09 * math.cos(i * 0.9)) for i in range(23)]
+    tube(wire, 0.005, mat("kabel", (0.05, 0.05, 0.05), 0.7))
+    glow = emit((1.0, 0.62, 0.25), 7)
+    for p in wire[1::2]:
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.022, location=(p[0], p[1], p[2] - 0.03))
+        done(bpy.context.object, glow, True)
+    box((-0.1, 0.55, 0.006), (1.7, 0.9, 0.012), mat("karpet", (0.55, 0.2, 0.18), 1, 0.7, 90, vary=0.25), bevel=0.004)
+    bulb((0.1, 0.1, 2.75), 85, (1, 0.82, 0.6), 0.15)
+    light((-2.6, -2.8, 3.2), (0, 0.8, 0.9), 95, 1.6, (1, 0.86, 0.72))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
 def bulbwarm():
     bulb((0.2, 0.2, 2.5), 60, (1, 0.8, 0.55), 0.12)
 
@@ -568,6 +618,43 @@ def pegang_buku():
     camera((0, -0.9, 0.05), (0, 0, 0), 100)
 
 
+def insert_telepon():
+    """HP berdering di kasur; layar panggilan dari panggil.png."""
+    world((0.6, 0.55, 0.5), 0.3)
+    box((0, 0.2, -0.05), (2, 2, 0.1), mat("selimut", (0.75, 0.38, 0.15), 1, 0.9, 9, vary=0.3), bevel=0)
+    cloth((-0.02, 0.24, 0.12), 0.7, 0.16, mat("handuk", (0.1, 0.5, 0.6), 1, 0.7, 160, vary=0.2), 4, 0.03, (0.5, 0, 0.1))
+    light((-0.9, 0.7, 1.1), (0, 0, 0), 20, 0.35, (1, 0.84, 0.64))
+    light((1.2, -0.6, 1.0), (0, 0, 0), 6, 0.8, (0.7, 0.8, 1))
+    box((0, 0.0, 0.0075), (0.112, 0.226, 0.011), mat("bodi", (0.02, 0.02, 0.025), 0.2, coat=1), (0, 0, 0.07), 0.005)
+    o = textured(0.104, 0.218, "panggil.png", (0, 0, 0.0134), (0, 0, 0.07), rough=0.12)
+    n = o.data.materials[0].node_tree
+    b = n.nodes["Principled BSDF"]
+    n.links.new(next(x for x in n.nodes if x.type == "TEX_IMAGE").outputs[0], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = 0.8
+    camera((0.0, -0.17, 0.43), (0.004, -0.018, 0.0), 50, 6)
+
+
+def pegang_hairdryer():
+    """Pengering rambut, corong ke kiri; gagang tepat di tengah gambar."""
+    studio_light()
+    shell = mat("badan", (0.82, 0.16, 0.22), 0.22, 0.02, 60, coat=0.8)
+    dark = mat("hitam", (0.03, 0.03, 0.035), 0.4)
+    chrome = mat("krom", (0.8, 0.8, 0.82), 0.15, metal=1)
+    side = (0, -math.pi / 2, 0)
+    body = lathe([(0, -0.082), (0.026, -0.08), (0.037, -0.066), (0.042, -0.03), (0.041, 0.01), (0.034, 0.06), (0.029, 0.085), (0.026, 0.088)], shell, (0, 0, 0.088))
+    body.rotation_euler = side
+    nozzle = lathe([(0.024, 0.08), (0.03, 0.082), (0.029, 0.11), (0.025, 0.135), (0.021, 0.135), (0.021, 0.09)], dark, (0, 0, 0.088))
+    nozzle.rotation_euler = side
+    cyl((-0.088, 0, 0.088), 0.031, 0.006, chrome, (0, math.pi / 2, 0), 0.002)
+    for i in range(5):
+        cyl((0.054 + i * 0.006, 0, 0.088), 0.0405 - i * 0.0016, 0.0022, dark, (0, math.pi / 2, 0))
+    box((0.012, 0, -0.012), (0.033, 0.03, 0.135), shell, (0, 0.1, 0), 0.012)
+    box((0.004, -0.016, 0.012), (0.013, 0.006, 0.03), dark, (0, 0.1, 0), 0.002)
+    box((0.0045, -0.0195, 0.018), (0.009, 0.004, 0.01), chrome, (0, 0.1, 0), 0.0015)
+    tube([(0.005, 0, -0.078), (0.003, 0, -0.1), (0.012, 0, -0.125), (0.035, 0, -0.15), (0.03, 0, -0.18)], 0.0042, dark)
+    camera((0, -0.9, 0.03), (0, 0, 0), 85)
+
+
 def pegang_pulpen():
     studio_light()
     pen((0, 0, 0), (0, 0.35, 0))
@@ -592,7 +679,7 @@ def pegang_sutil():
     camera((0, -0.9, 0), (0, 0, 0), 85)
 
 
-SCENES = {f.__name__: f for f in (teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+SCENES = {f.__name__: f for f in (teras, kamar, kamar_kos, dapur, insert_telepon, pegang_hairdryer, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")

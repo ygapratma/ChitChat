@@ -17,6 +17,7 @@ export type StageShot = {
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
   /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
+  /** embusan angin dari satu titik ke titik lain (px layar), misalnya pengering rambut */ air?: { at: [number, number]; to: [number, number]; from: number; until: number }[];
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
 type Rgba = [number, number, number, number];
@@ -117,6 +118,28 @@ const Rain = ({ amount }: { amount: number }) => {
   );
 };
 
+const Air = ({ air }: { air: NonNullable<StageShot["air"]>[number] }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const on = interpolate(t, [air.from, air.from + 0.2, air.until - 0.15, air.until], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  if (on <= 0) return null;
+  const [dx, dy] = [air.to[0] - air.at[0], air.to[1] - air.at[1]];
+  const long = Math.hypot(dx, dy);
+  return (
+    <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+      <g transform={`translate(${air.at[0]} ${air.at[1]}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const p = (t * 2.1 + i * 0.381) % 1;
+          const row = ((i % 7) - 3) / 3;
+          const [a, b] = [long * p * 0.78, long * (p * 0.78 + 0.22)];
+          const y = (x: number) => row * (12 + (x / long) * 46) + Math.sin(x / 34 + i * 2 + t * 7) * 5;
+          return <path key={i} d={`M${a} ${y(a)} Q${(a + b) / 2} ${y((a + b) / 2) - 8} ${b} ${y(b)}`} fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" opacity={0.6 * on * Math.sin(p * Math.PI)} />;
+        })}
+      </g>
+    </svg>
+  );
+};
+
 const Ticks = ({ count, grow }: { count: 1 | 2; grow: number }) => (
   <svg width={46 * grow} height={26 * grow} viewBox="0 0 46 26" style={{ marginLeft: 8, verticalAlign: "-3px" }} fill="none" stroke="#7d8b91" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
     <path d="M6 14 L13 21 L28 5" />{count === 2 ? <path d="M20 19 L22 21 L38 5" /> : null}
@@ -196,6 +219,7 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
           );
         })}
         {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} />)}
+        {shot.air?.map((a, i) => <Air key={i} air={a} />)}
         {shot.rain ? <Rain amount={shot.rain} /> : null}
         {shot.steam?.map(([x, y], i) => <Steam key={i} x={x} y={y} />)}
       </AbsoluteFill>
