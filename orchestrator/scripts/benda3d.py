@@ -786,7 +786,30 @@ def pegang_bubur():
     camera((0, -0.85, 0.3), (0, 0, 0), 95)
 
 
-SCENES = {f.__name__: f for f in (insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+def insert_chat2():
+    """HP Tevin: ia akhirnya bertanya balik."""
+    table()
+    phone("chat2.png")
+    camera((0.0, -0.17, 0.43), (0.004, -0.018, 0.0), 50, 6)
+
+
+def pegang_ayam1():
+    studio_light()
+    ayam(2, (0, 0, -0.05))
+    camera((0, -0.85, 0.3), (0, 0, 0), 90)
+
+
+def pegang_pancibuka():
+    """Panci terbuka, paha ayam menyembul."""
+    studio_light()
+    panci((0, 0, -0.08), lid=False)
+    cyl((0, 0, 0.01), 0.112, 0.002, mat("kuah2", (0.72, 0.46, 0.13), 0.05, coat=1))
+    for i, (x, y, b, c) in enumerate(((-0.05, 0.02, -0.5, 2.6), (0.05, 0.03, -0.6, 0.5), (0.0, -0.03, -0.4, 1.4), (0.0, 0.05, -0.9, 2.0))):
+        paha((x, y, 0.035), (i, b, c), i)
+    camera((0, -0.9, 0.16), (0, 0, 0), 90)
+
+
+SCENES = {f.__name__: f for f in (insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")
