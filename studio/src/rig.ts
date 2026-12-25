@@ -2,10 +2,10 @@
 export type Point = [number, number];
 export type Face = {
   open: number; browY: number; browTilt: number; smile: number; lookX: number; lookY: number;
-  mouth: number; sweat: number; tears: number; blush: number;
+  mouth: number; sweat: number; tears: number; blush: number; /** senyum miring 0..1: satu sudut bibir dan satu alis naik */ smirk: number;
 };
 
-const base: Face = { open: 0.5, browY: 0, browTilt: 0, smile: -0.1, lookX: 0, lookY: 0, mouth: 0, sweat: 0, tears: 0, blush: 0 };
+const base: Face = { open: 0.5, browY: 0, browTilt: 0, smile: -0.1, lookX: 0, lookY: 0, mouth: 0, sweat: 0, tears: 0, blush: 0, smirk: 0 };
 /** open 0 tertutup..1 terbuka penuh; browTilt + sedih, - marah; smile -1..1 */
 export const MOODS: Record<string, Partial<Face>> = {
   datar: {},

@@ -200,6 +200,16 @@ const Mouth = ({ look, face, lips, center, squeeze }: { look: Look; face: Face; 
   const wide = lips ? lips[1] : 1 - face.mouth * 0.18;
   const w = (look.mouth.width / 2) * wide * (1 + Math.abs(face.smile) * 0.25) * squeeze;
   const curve = face.smile * 34 * (lips ? 0.35 + 0.65 * Math.min(1, wide) : 1);
+  const lift = Math.max(0, face.smirk) * 30;
+  if (open < 0.05 && lift > 0.5) {
+    const [cx, cy] = [x + w + lift * 0.35, y - curve * 0.35 - lift];
+    return (
+      <g stroke={look.lip} strokeWidth="6.5" strokeLinecap="round" fill="none">
+        <path d={`M${x - w * (1 - lift * 0.008)} ${y - curve * 0.35 + lift * 0.2} C${x - w * 0.3} ${y + curve * 0.75 + lift * 0.2} ${x + w * 0.55} ${y + curve * 0.75 + lift * 0.1} ${cx} ${cy}`} />
+        <path d={`M${cx + 5} ${cy - 11} q9 9 3 21`} stroke={look.skinDark} strokeWidth="5" opacity={Math.min(1, lift / 24)} />
+      </g>
+    );
+  }
   if (open < 0.05) {
     return <path d={`M${x - w} ${y - curve * 0.35} Q${x} ${y + curve} ${x + w} ${y - curve * 0.35}`} stroke={look.lip} strokeWidth="6.5" strokeLinecap="round" fill="none" />;
   }
@@ -254,7 +264,7 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
   const nose = place([300, 400], 1.16);
   const mouth = place(look.mouth.at, 1.04);
   const brow = (eye: { at: Point; squeeze: number }, side: 1 | -1) => {
-    const y = eye.at[1] + look.brow.dy + face.browY;
+    const y = eye.at[1] + look.brow.dy + face.browY + face.smirk * (side > 0 ? -22 : 13);
     const l = (look.brow.length / 2) * eye.squeeze;
     const inner = -face.browTilt * 15;
     const outer = face.browTilt * 9;

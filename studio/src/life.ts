@@ -17,6 +17,7 @@ export const HANDS: Record<string, number[]> = {
   buka: [0, 0, 0, 0.05, 1.5, 78],
   tunjuk: [0, 0.95, 1, 1, 0.2, 30],
   kepal: [1, 1, 1, 1, 0, 12],
+  cakar: [0.45, 0.5, 0.55, 0.6, 0.6, 40],
   pegang: [0.72, 0.78, 0.82, 0.86, 0.1, 22],
   tiga: [0, 0, 0, 1, 1.5, 12],
 };
@@ -53,7 +54,7 @@ export type State = {
   /** susulan (derajat) */ hair: number; bag: number; hem: number;
   /** kaki relatif terhadap badan */ feet: [Point, Point]; bob: number; stretch: number;
 };
-const FACE_KEYS = ["open", "browY", "browTilt", "smile", "lookX", "lookY", "mouth", "sweat", "tears", "blush"] as const;
+const FACE_KEYS = ["open", "browY", "browTilt", "smile", "lookX", "lookY", "mouth", "sweat", "tears", "blush", "smirk"] as const;
 const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 const SUB = 8;
 const STRIDE = 92;
