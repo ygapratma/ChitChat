@@ -18,7 +18,7 @@ export type Look = {
   /** kacamata mengikuti arah kepala */ glasses?: { color: string; lens: string; rx: number; ry: number; chain?: string };
   /** tas: tali diam di bahu, kantong mengayun dari pivot */ bag?: { strap: string; body: string; pivot: Point };
   /** kaki bersendi; sepatu digambar dengan mata kaki di 0,0 */
-  leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; skirt?: boolean };
+  leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; /** alas kaki kedua bila berbeda sebelah */ shoeOther?: string; skirt?: boolean };
 };
 export type Prop = { file: string; hand: "left" | "right"; width: number; height: number; dx: number; dy: number; rotate: number };
 /** bukaan, lebar, gigi (0..1) */
@@ -123,7 +123,7 @@ const Legs = ({ look, hipShift, feet, bob, turn }: { look: Look; hipShift: numbe
         const facing = Math.abs(turn) > 0.45 ? Math.sign(turn) : side;
         return (
           <g key={i}>
-            <g transform={`translate(${ankle[0]} ${ankle[1]}) rotate(${Math.min(0, feet[i][1]) * -0.35 * facing}) scale(${facing} 1)`}><Svg html={leg.shoe} /></g>
+            <g transform={`translate(${ankle[0]} ${ankle[1]}) rotate(${Math.min(0, feet[i][1]) * -0.35 * facing}) scale(${facing} 1)`}><Svg html={i ? leg.shoeOther ?? leg.shoe : leg.shoe} /></g>
             <Line points={[hip, knee, leg.skirt ? ankle : at(ankle, knee, 0.26)]} color={leg.shade} width={leg.width} />
             {leg.skirt ? null : <Line points={[[hip[0] - 14 * side, hip[1]], [knee[0] - 12 * side, knee[1]], at(ankle, knee, 0.36)]} color={leg.color} width={leg.width * 0.68} />}
             {leg.skirt ? null : <Line points={[[hip[0] + 20 * side, hip[1] + 20], [knee[0] + 22 * side, knee[1]]]} color={leg.light} width={leg.width * 0.2} opacity={0.7} />}
@@ -150,7 +150,7 @@ const Lap = ({ look, feet }: { look: Look; feet: [Point, Point] }) => {
         const ankle: Point = [leg.foot[i][0] + side * 6 + feet[i][0], leg.foot[i][1] + feet[i][1]];
         return (
           <g key={i}>
-            <g transform={`translate(${ankle[0]} ${ankle[1]}) scale(${side} 1)`}><Svg html={leg.shoe} /></g>
+            <g transform={`translate(${ankle[0]} ${ankle[1]}) scale(${side} 1)`}><Svg html={i ? leg.shoeOther ?? leg.shoe : leg.shoe} /></g>
             <Line points={[knee, leg.skirt ? ankle : at(ankle, knee, 0.3)]} color={leg.shade} width={leg.width} />
             <Line points={[hip, knee]} color={leg.shade} width={leg.width + 12} />
             <Line points={[hip, at(knee, hip, 0.12)]} color={leg.color} width={leg.width - 6} />

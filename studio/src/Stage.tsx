@@ -17,6 +17,9 @@ export type StageShot = {
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
   /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
+  /** embusan angin dari satu titik ke titik lain (px layar), misalnya pengering rambut */ air?: { at: [number, number]; to: [number, number]; from: number; until: number }[];
+  /** latar melaju ke arah penonton tanpa putus: putaran per detik */ rush?: number;
+  /** layar terbagi: shot kedua masuk dari kanan mulai `from` */ split?: { shot: StageShot; from: number };
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
 type Rgba = [number, number, number, number];
@@ -28,6 +31,7 @@ export type StageProps = {
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
   titles?: { text: string; from: number; to: number; /** kiri, atas, lebar, ukuran huruf */ box?: [number, number, number, number]; color?: string }[];
+  /** dua pilihan: tombol muncul, hitung mundur sampai `pick`, lalu yang dipilih menyala */ choices?: { from: number; pick: number; until: number; options: [string, string]; chosen: 0 | 1 }[];
   /** kartu penutup bersambung */ next?: { from: number; title: string; text: string };
 };
 
@@ -117,6 +121,30 @@ const Rain = ({ amount }: { amount: number }) => {
   );
 };
 
+const Air = ({ air }: { air: NonNullable<StageShot["air"]>[number] }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const on = interpolate(t, [air.from, air.from + 0.2, air.until - 0.15, air.until], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  if (on <= 0) return null;
+  const [dx, dy] = [air.to[0] - air.at[0], air.to[1] - air.at[1]];
+  const long = Math.hypot(dx, dy);
+  return (
+    <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+      <g transform={`translate(${air.at[0]} ${air.at[1]}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const p = (t * 2.1 + i * 0.381) % 1;
+          const row = ((i % 7) - 3) / 3;
+          const [a, b] = [long * p * 0.7, long * (p * 0.7 + 0.3)];
+          const y = (x: number) => row * (12 + (x / long) * 46) + Math.sin(x / 34 + i * 2 + t * 7) * 5;
+const d = `M${a} ${y(a)} Q${(a + b) / 2} ${y((a + b) / 2) - 8} ${b} ${y(b)}`;
+          const show = on * Math.min(1, p * 6, (1 - p) * 6);
+          return <g key={i} fill="none" strokeLinecap="round" opacity={show}><path d={d} stroke="#2c4a58" strokeWidth={13} opacity={0.35} /><path d={d} stroke="#fff" strokeWidth={8} /></g>;
+        })}
+      </g>
+    </svg>
+  );
+};
+
 const Ticks = ({ count, grow }: { count: 1 | 2; grow: number }) => (
   <svg width={46 * grow} height={26 * grow} viewBox="0 0 46 26" style={{ marginLeft: 8, verticalAlign: "-3px" }} fill="none" stroke="#7d8b91" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
     <path d="M6 14 L13 21 L28 5" />{count === 2 ? <path d="M20 19 L22 21 L38 5" /> : null}
@@ -180,7 +208,12 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
     <AbsoluteFill style={{ overflow: "hidden", background: "#1b1714" }}>
       <AbsoluteFill style={shot.lock ? { transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }
         : { transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` }}>
-        <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />
+        {shot.rush ? [0, 0.5].map((shift) => {
+          const q = (((t - shot.start) * shot.rush! + shift) % 1 + 1) % 1;
+          return <AbsoluteFill key={shift} style={{ opacity: shift ? 1 - Math.abs(q * 2 - 1) : 1, zIndex: shift ? 1 : 0 }}>
+            <Plate file={shot.plate} zoom={shot.zoom * (1 + q * 0.7)} at={shot.at} blur={shot.blur} />
+          </AbsoluteFill>;
+        }) : <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />}
         {/* warna suasana hanya untuk latar: warna karakter terkunci */}
         {shot.tint ? <AbsoluteFill style={{ background: shot.tint, mixBlendMode: "soft-light" }} /> : null}
       </AbsoluteFill>
@@ -196,11 +229,30 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
           );
         })}
         {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} />)}
+        {shot.air?.map((a, i) => <Air key={i} air={a} />)}
         {shot.rain ? <Rain amount={shot.rain} /> : null}
         {shot.steam?.map(([x, y], i) => <Steam key={i} x={x} y={y} />)}
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 75% at 50% 42%, transparent 55%, rgba(12,8,10,.5))" }} />
       {shot.chat ? <ChatScreen chat={shot.chat} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+/** Shot utama di kiri, shot kedua masuk dari kanan sampai garis miring di tengah. */
+const SplitView = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  if (!shot.split) return <ShotLayer shot={shot} props={props} />;
+  const p = easeInOut((t - shot.split.from) / 0.45);
+  const slide = (1 - p) * 640;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill><ShotLayer shot={shot} props={props} /></AbsoluteFill>
+      {p > 0 ? <>
+        <AbsoluteFill style={{ clipPath: `polygon(${570 + slide}px 0px, 1720px 0px, 1720px 1920px, ${470 + slide}px 1920px)` }}><ShotLayer shot={shot.split.shot} props={props} /></AbsoluteFill>
+        <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}><line x1={570 + slide} y1={-10} x2={470 + slide} y2={1930} stroke="#fff" strokeWidth={14} /></svg>
+      </> : null}
     </AbsoluteFill>
   );
 };
@@ -243,6 +295,31 @@ const KeyPhrase = ({ text }: { text: string }) => (
   </span>
 );
 
+const ChoiceView = ({ choice }: { choice: NonNullable<StageProps["choices"]>[number] }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+  const left = 1 - interpolate(t, [choice.from + 0.5, choice.pick], [0, 1], clamp);
+  const picked = t >= choice.pick;
+  return (
+    <div style={{ position: "absolute", left: 120, top: 800, width: 780 }}>
+      {choice.options.map((text, i) => {
+        const p = easeInOut((t - choice.from - i * 0.15) / 0.25);
+        const mine = i === choice.chosen;
+        const pop = picked ? (mine ? 1 + 0.08 * Math.exp(-(t - choice.pick) * 6) * Math.cos((t - choice.pick) * 22) + 0.03 : 0.95) : 1;
+        return (
+          <div key={text} style={{ display: "flex", alignItems: "center", gap: 26, height: 116, marginBottom: 20, padding: "0 30px", boxSizing: "border-box", borderRadius: 30, border: "7px solid #14151f", background: picked && mine ? "#ffd84d" : "#fff", color: "#14151f",
+            opacity: Math.max(0, p) * (picked && !mine ? 0.45 : 1), transform: `translateX(${(1 - p) * (i ? 300 : -300)}px) scale(${pop})` }}>
+            <div style={{ width: 74, height: 74, borderRadius: "50%", background: i ? "#d8453a" : "#2f8f5b", color: "#fff", font: `900 44px/74px ${FONT}`, textAlign: "center" }}>{"AB"[i]}</div>
+            <div style={{ font: `900 44px/1.15 ${FONT}` }}>{text}</div>
+          </div>
+        );
+      })}
+      <div style={{ height: 22, borderRadius: 11, background: "rgba(20,21,31,.75)", overflow: "hidden", opacity: picked ? 0 : 1 }}><div style={{ width: `${left * 100}%`, height: "100%", background: "#ffd84d" }} /></div>
+    </div>
+  );
+};
+
 export const Stage = (props: StageProps) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -254,7 +331,7 @@ export const Stage = (props: StageProps) => {
   const { subtitle, label } = LAYOUT;
   return (
     <AbsoluteFill>
-      <Graded grades={props.grades} t={t}><ShotLayer shot={shot} props={props} /></Graded>
+      <Graded grades={props.grades} t={t}><SplitView shot={shot} props={props} /></Graded>
       {phrase && line ? (
         <div style={{ position: "absolute", left: subtitle.x, top: subtitle.y, width: subtitle.width, height: subtitle.height, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
           <div style={{ font: `900 ${props.grades && phrase.mark ? 60 : 56}px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, whiteSpace: "pre-line", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{props.grades && phrase.mark ? <KeyPhrase text={phrase.text} /> : phrase.text}</div>
@@ -268,6 +345,7 @@ export const Stage = (props: StageProps) => {
           <span style={{ display: "inline-block", background: x.color ?? "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 ${x.box?.[3] ?? 39}px/1.2 ${FONT}` }}>{x.text}</span>
         </div>
       ))}
+      {props.choices?.filter((c) => t >= c.from && t < c.until).map((c) => <ChoiceView key={c.from} choice={c} />)}
       {props.next && t >= props.next.from ? (
         <AbsoluteFill style={{ background: `rgba(10,9,16,${interpolate(t - props.next.from, [0, 0.35], [0, 0.72], { extrapolateRight: "clamp" })})`, alignItems: "center" }}>
           <div style={{ position: "absolute", top: 700, left: 120, width: 780, textAlign: "center", color: "#fff", opacity: interpolate(t - props.next.from, [0.1, 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>

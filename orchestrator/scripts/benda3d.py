@@ -297,6 +297,56 @@ def teras(angle=0.0):
     camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
 
 
+def kamar_kos():
+    """Kamar kos malam yang berantakan: lemari bercermin, kasur, jam dinding pukul tujuh, lampu gantung kecil."""
+    world((0.06, 0.08, 0.18), 0.5)
+    tiles(4.8, 4.0, 0.4, mat("keramik", (0.6, 0.52, 0.44), 0.25, 0.04, 12, vary=0.12), mat("nat", (0.3, 0.26, 0.23), 0.9), y0=0.2)
+    box((0, 1.55, 2.4), (6, 0.1, 5.0), mat("tembok", (0.3, 0.5, 0.52), 0.9, 0.15, 9, vary=0.14), bevel=0)
+    box((0, 1.49, 0.07), (6, 0.03, 0.14), wood("plint", (0.24, 0.13, 0.07)), bevel=0.004)
+    # lemari dan cermin
+    w = wood("lemari", (0.42, 0.24, 0.12))
+    box((-1.35, 1.2, 1.1), (1.0, 0.55, 2.2), w, bevel=0.012)
+    for x in (-1.6, -1.1):
+        box((x, 0.915, 1.1), (0.47, 0.025, 2.08), wood("pintu", (0.5, 0.3, 0.16)), bevel=0.01)
+    box((-1.6, 0.9, 1.3), (0.34, 0.01, 1.4), mat("cermin", (0.75, 0.8, 0.82), 0.04, metal=1), bevel=0.002)
+    knob = mat("gagang", (0.8, 0.65, 0.35), 0.25, metal=1)
+    for x in (-1.39, -1.31):
+        cyl((x, 0.89, 1.05), 0.016, 0.04, knob, (math.pi / 2, 0, 0))
+    for i, c in enumerate(((0.75, 0.3, 0.2), (0.85, 0.75, 0.5))):
+        box((-1.35 + i * 0.05, 1.15, 2.28 + i * 0.15), (0.6 - i * 0.12, 0.4, 0.15), mat("dus", c, 0.85, 0.15, 30, vary=0.15), (0, 0, 0.08 * i), 0.012)
+    # kasur
+    box((1.05, 0.95, 0.17), (1.9, 1.05, 0.34), wood("dipan", (0.36, 0.2, 0.1)), bevel=0.02)
+    box((1.05, 0.93, 0.42), (1.85, 1.0, 0.2), mat("kasur", (0.85, 0.8, 0.7), 0.95, 0.3, 26, vary=0.1), bevel=0.07)
+    box((0.75, 0.88, 0.54), (1.2, 0.95, 0.07), mat("selimut", (0.8, 0.42, 0.18), 0.98, 0.6, 14, vary=0.25), (0, 0.02, 0.1), 0.03)
+    cloth((0.74, 0.355, 0.56), 1.22, 0.4, mat("selimut2", (0.8, 0.42, 0.18), 0.98, 0.3, 40, vary=0.25), 5, 0.018)
+    box((1.65, 1.15, 0.6), (0.6, 0.42, 0.17), mat("bantal", (0.35, 0.5, 0.65), 0.95, 0.25, 14, vary=0.15), (0, 0, 0.15), 0.075)
+    for x, y, c, a in ((0.45, 0.85, (0.15, 0.25, 0.5), 0.4), (0.95, 0.75, (0.75, 0.72, 0.66), -0.5)):
+        box((x, y, 0.6), (0.36, 0.28, 0.05), mat("baju", c, 0.98, 0.9, 11, vary=0.35), (0.05, 0, a), 0.022)
+    # jam pukul tujuh
+    cyl((0.0, 1.47, 2.28), 0.19, 0.04, wood("jam", (0.3, 0.15, 0.07)), (math.pi / 2, 0, 0), 0.008)
+    cyl((0.0, 1.452, 2.28), 0.165, 0.02, mat("muka", (0.93, 0.91, 0.84), 0.5), (math.pi / 2, 0, 0))
+    ink = mat("jarum", (0.04, 0.04, 0.05), 0.4)
+    for i in range(12):
+        a = i * math.pi / 6
+        box((0.14 * math.sin(a), 1.438, 2.28 + 0.14 * math.cos(a)), (0.008, 0.006, 0.026), ink, (0, a, 0), 0)
+    for a, long, thick in ((7 * math.pi / 6, 0.085, 0.014), (0.05, 0.125, 0.009)):
+        box((long / 2 * math.sin(a), 1.434, 2.28 + long / 2 * math.cos(a)), (thick, 0.006, long), ink, (0, a, 0), 0)
+    window(1.05, 1.5, 1.72, 1.0, 0.85, wood("jendela", (0.24, 0.11, 0.05)), emit((0.05, 0.09, 0.26), 0.7), bars=False)
+    for x in (0.52, 1.58):
+        cloth((x, 1.41, 2.27), 0.34, 1.1, mat("gorden", (0.72, 0.36, 0.3), 0.95, 0.1, 50, vary=0.2), 3.5, 0.03)
+    cyl((1.05, 1.41, 2.28), 0.012, 1.6, knob, (0, math.pi / 2, 0))
+    wire = [(-2.2 + i * 0.2, 1.42, 2.72 + 0.09 * math.cos(i * 0.9)) for i in range(23)]
+    tube(wire, 0.005, mat("kabel", (0.05, 0.05, 0.05), 0.7))
+    glow = emit((1.0, 0.62, 0.25), 7)
+    for p in wire[1::2]:
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.022, location=(p[0], p[1], p[2] - 0.03))
+        done(bpy.context.object, glow, True)
+    box((-0.1, 0.55, 0.006), (1.7, 0.9, 0.012), mat("karpet", (0.55, 0.2, 0.18), 1, 0.7, 90, vary=0.25), bevel=0.004)
+    bulb((0.1, 0.1, 2.75), 85, (1, 0.82, 0.6), 0.15)
+    light((-2.6, -2.8, 3.2), (0, 0.8, 0.9), 95, 1.6, (1, 0.86, 0.72))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
 def bulbwarm():
     bulb((0.2, 0.2, 2.5), 60, (1, 0.8, 0.55), 0.12)
 
@@ -568,6 +618,43 @@ def pegang_buku():
     camera((0, -0.9, 0.05), (0, 0, 0), 100)
 
 
+def insert_telepon():
+    """HP berdering di kasur; layar panggilan dari panggil.png."""
+    world((0.6, 0.55, 0.5), 0.3)
+    box((0, 0.2, -0.05), (2, 2, 0.1), mat("selimut", (0.75, 0.38, 0.15), 1, 0.9, 9, vary=0.3), bevel=0)
+    cloth((-0.02, 0.24, 0.12), 0.7, 0.16, mat("handuk", (0.1, 0.5, 0.6), 1, 0.7, 160, vary=0.2), 4, 0.03, (0.5, 0, 0.1))
+    light((-0.9, 0.7, 1.1), (0, 0, 0), 20, 0.35, (1, 0.84, 0.64))
+    light((1.2, -0.6, 1.0), (0, 0, 0), 6, 0.8, (0.7, 0.8, 1))
+    box((0, 0.0, 0.0075), (0.112, 0.226, 0.011), mat("bodi", (0.02, 0.02, 0.025), 0.2, coat=1), (0, 0, 0.07), 0.005)
+    o = textured(0.104, 0.218, "panggil.png", (0, 0, 0.0134), (0, 0, 0.07), rough=0.12)
+    n = o.data.materials[0].node_tree
+    b = n.nodes["Principled BSDF"]
+    n.links.new(next(x for x in n.nodes if x.type == "TEX_IMAGE").outputs[0], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = 0.8
+    camera((0.0, -0.17, 0.43), (0.004, -0.018, 0.0), 50, 6)
+
+
+def pegang_hairdryer():
+    """Pengering rambut, corong ke kiri; gagang tepat di tengah gambar."""
+    studio_light()
+    shell = mat("badan", (0.82, 0.16, 0.22), 0.22, 0.02, 60, coat=0.8)
+    dark = mat("hitam", (0.03, 0.03, 0.035), 0.4)
+    chrome = mat("krom", (0.8, 0.8, 0.82), 0.15, metal=1)
+    side = (0, -math.pi / 2, 0)
+    body = lathe([(0, -0.082), (0.026, -0.08), (0.037, -0.066), (0.042, -0.03), (0.041, 0.01), (0.034, 0.06), (0.029, 0.085), (0.026, 0.088)], shell, (0, 0, 0.088))
+    body.rotation_euler = side
+    nozzle = lathe([(0.024, 0.08), (0.03, 0.082), (0.029, 0.11), (0.025, 0.135), (0.021, 0.135), (0.021, 0.09)], dark, (0, 0, 0.088))
+    nozzle.rotation_euler = side
+    cyl((-0.088, 0, 0.088), 0.031, 0.006, chrome, (0, math.pi / 2, 0), 0.002)
+    for i in range(5):
+        cyl((0.054 + i * 0.006, 0, 0.088), 0.0405 - i * 0.0016, 0.0022, dark, (0, math.pi / 2, 0))
+    box((0.012, 0, -0.012), (0.033, 0.03, 0.135), shell, (0, 0.1, 0), 0.012)
+    box((0.004, -0.016, 0.012), (0.013, 0.006, 0.03), dark, (0, 0.1, 0), 0.002)
+    box((0.0045, -0.0195, 0.018), (0.009, 0.004, 0.01), chrome, (0, 0.1, 0), 0.0015)
+    tube([(0.005, 0, -0.078), (0.003, 0, -0.1), (0.012, 0, -0.125), (0.035, 0, -0.15), (0.03, 0, -0.18)], 0.0042, dark)
+    camera((0, -0.9, 0.03), (0, 0, 0), 85)
+
+
 def pegang_pulpen():
     studio_light()
     pen((0, 0, 0), (0, 0.35, 0))
@@ -592,13 +679,219 @@ def pegang_sutil():
     camera((0, -0.9, 0), (0, 0, 0), 85)
 
 
-SCENES = {f.__name__: f for f in (teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+def lettering(text, loc, size, m, rot=(math.pi / 2, 0, 0), depth=0.004):
+    cu = bpy.data.curves.new("tulisan", "FONT")
+    cu.body, cu.size, cu.extrude, cu.align_x, cu.align_y = text, size, depth, "CENTER", "CENTER"
+    o = bpy.data.objects.new("tulisan", cu)
+    o.location, o.rotation_euler = loc, rot
+    scene.collection.objects.link(o)
+    cu.materials.append(m)
+
+
+def gang_malam():
+    """Gang rumah malam hari: pagar, teras menyala, lampu jalan, papan nama jalan di kiri."""
+    world((0.05, 0.08, 0.2), 0.75)
+    box((0, 6, -0.05), (14, 22, 0.1), mat("aspal", (0.11, 0.11, 0.12), 0.75, 0.35, 45, vary=0.3), bevel=0)
+    box((0, 1.25, 0.03), (14, 0.5, 0.16), mat("trotoar", (0.42, 0.4, 0.37), 0.9, 0.3, 12, vary=0.2))
+    wall = mat("rumah", (0.75, 0.62, 0.42), 0.9, 0.15, 9, vary=0.12)
+    box((0.6, 4.0, 1.7), (6.4, 0.15, 3.5), wall, bevel=0)
+    door = wood("pintu", (0.34, 0.17, 0.08))
+    box((-0.4, 3.9, 1.05), (0.95, 0.08, 2.1), door, bevel=0.01)
+    window(1.35, 3.9, 1.5, 1.3, 1.1, wood("jendela", (0.3, 0.14, 0.06)), emit((1.0, 0.68, 0.32), 2.2))
+    roof = mat("genting", (0.45, 0.16, 0.09), 0.8, 0.3, 20, vary=0.3)
+    for i in range(24):
+        cyl((-2.55 + i * 0.28, 3.35, 3.4), 0.15, 2.2, roof, (math.radians(68), 0, 0))
+    bulb((-0.4, 3.3, 2.5), 70, (1, 0.7, 0.4), 0.06)
+    iron = mat("pagar", (0.06, 0.2, 0.17), 0.45, metal=0.5)
+    post = mat("tiang", (0.72, 0.68, 0.6), 0.9, 0.2, 14, vary=0.15)
+    for x in (-3.4, -1.15, 0.45, 3.6):
+        box((x, 1.7, 0.75), (0.26, 0.26, 1.5), post, bevel=0.015)
+        box((x, 1.7, 1.54), (0.34, 0.34, 0.08), post, bevel=0.015)
+    for a, b in ((-3.27, -1.28), (0.58, 3.47)):
+        for z in (0.3, 1.2):
+            box(((a + b) / 2, 1.7, z), (b - a, 0.04, 0.05), iron)
+        n = int((b - a) / 0.14)
+        for i in range(n):
+            cyl((a + (i + 0.5) * (b - a) / n, 1.7, 0.75), 0.012, 1.15, iron)
+    plant((2.6, 2.4, 0), 1.7, 10)
+    plant((-2.6, 2.5, 0), 1.9, 11)
+    pole = mat("tianglampu", (0.25, 0.27, 0.28), 0.5, metal=0.6)
+    cyl((2.75, 1.05, 2.2), 0.045, 4.4, pole)
+    tube([(2.75, 1.05, 4.3), (2.75, 1.05, 4.6), (2.35, 0.95, 4.65), (2.1, 0.9, 4.55)], 0.035, pole)
+    bulb((2.0, 0.85, 4.35), 260, (1, 0.78, 0.48), 0.12)
+    # papan nama jalan
+    cyl((-1.55, 0.95, 1.3), 0.03, 2.6, pole)
+    box((-1.55, 0.9, 2.42), (1.3, 0.03, 0.36), mat("papan", (0.02, 0.26, 0.13), 0.4, coat=0.3), bevel=0.008)
+    white = mat("putih", (0.95, 0.95, 0.92), 0.5)
+    for dz in (-0.155, 0.155):
+        box((-1.55, 0.883, 2.42 + dz), (1.24, 0.004, 0.012), white, bevel=0)
+    lettering("Jl. Melati", (-1.55, 0.88, 2.42), 0.235, white)
+    light((-2.4, -2.6, 3.6), (-0.3, 1.2, 1.2), 210, 1.4, (0.75, 0.84, 1))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.42), 34)
+
+
+def insert_jalan():
+    """Papan nama jalan dari dekat."""
+    gang_malam()
+    light((-1.7, -0.9, 2.9), (-1.55, 0.9, 2.4), 26, 0.5, (1, 0.9, 0.75))
+    camera((-1.62, -1.55, 1.98), (-1.55, 0.9, 2.3), 33, 2.8, (-1.55, 0.9, 2.42))
+
+
+def jalan_kota():
+    """Jalan kota malam, dilihat dari depan pengendara; dipakai kabur."""
+    world((0.04, 0.06, 0.17), 0.8)
+    box((0, 14, -0.05), (30, 44, 0.1), mat("aspal", (0.09, 0.09, 0.1), 0.35, 0.3, 45, vary=0.3), bevel=0)
+    white = mat("marka", (0.85, 0.85, 0.8), 0.6)
+    for i in range(9):
+        box((0.0, 1 + i * 3.4, 0.003), (0.14, 1.6, 0.006), white, bevel=0)
+    pole = mat("tiang", (0.2, 0.22, 0.24), 0.5, metal=0.6)
+    glows = [emit(c, 5) for c in ((1, 0.55, 0.2), (0.25, 0.75, 1), (1, 0.3, 0.45), (0.5, 1, 0.55))]
+    for side in (-1, 1):
+        for i in range(8):
+            y, h = 4 + i * 3.6, 3.2 + rnd.random() * 3.5
+            c = [(0.4, 0.3, 0.3), (0.25, 0.35, 0.42), (0.45, 0.4, 0.3)][i % 3]
+            box((side * 6.2, y, h / 2), (3.2, 3.4, h), mat("ruko", c, 0.9, 0.1, 8, vary=0.15), bevel=0.02)
+            box((side * 4.52, y, 1.1), (0.05, 2.4, 1.7), emit((1, 0.74, 0.42), 1.5), bevel=0)
+            box((side * 4.4, y, 2.35), (0.12, 2.5, 0.5), glows[(i + side) % 4], bevel=0.02)
+            if i % 2:
+                cyl((side * 3.3, y, 2.4), 0.04, 4.8, pole)
+                bpy.ops.mesh.primitive_uv_sphere_add(radius=0.13, location=(side * 3.0, y, 4.8))
+                done(bpy.context.object, emit((1, 0.78, 0.45), 14), True)
+                bulb((side * 2.9, y, 4.5), 190, (1, 0.78, 0.45), 0.1)
+    camera((0, -4.6, 1.6), (0, 6.0, 1.75), 34)
+
+
+def kafe():
+    """Kafe malam: meja panjang untuk delapan orang, semua kursinya kosong."""
+    world((0.1, 0.09, 0.12), 0.5)
+    box((0, 0.8, -0.05), (7, 7, 0.1), wood("lantai", (0.3, 0.17, 0.09), 0.4), bevel=0)
+    brick = mat("bata", (0.42, 0.17, 0.11), 0.92, 0.4, 14, vary=0.4)
+    box((0, 3.0, 2.4), (7.5, 0.1, 5.0), mat("nat", (0.32, 0.26, 0.22), 0.95), bevel=0)
+    # satu objek untuk semua bata: membuatnya satu per satu sangat lambat
+    v, f = [], []
+    for j in range(44):
+        for i in range(27):
+            x, z, n = -3.6 + i * 0.275 + (j % 2) * 0.137, 0.05 + j * 0.1, len(v)
+            v += [(x + a * 0.131, 2.94 + b * 0.025, z + c * 0.0435) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
+            f += [tuple(n + k for k in q) for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
+    me = bpy.data.meshes.new("bata")
+    me.from_pydata(v, [], f)
+    o = bpy.data.objects.new("bata", me)
+    scene.collection.objects.link(o)
+    done(o, brick, bevel=0.004)
+    top = wood("meja", (0.48, 0.28, 0.13), 0.35)
+    iron = mat("besi", (0.04, 0.04, 0.045), 0.45, metal=0.6)
+    box((0.15, 1.75, 0.76), (3.0, 0.85, 0.07), top, bevel=0.012)
+    for x in (-1.15, 1.45):
+        for y in (1.42, 2.08):
+            box((x, y, 0.36), (0.06, 0.06, 0.73), iron)
+    seat = mat("dudukan", (0.85, 0.55, 0.16), 0.6, 0.1, 30)
+    for i in range(4):
+        x = -0.98 + i * 0.76
+        for y, back in ((1.12, -1), (2.42, 1)):
+            box((x, y, 0.46), (0.42, 0.4, 0.05), seat, bevel=0.02)
+            for dx in (-0.17, 0.17):
+                for dy in (-0.16, 0.16):
+                    cyl((x + dx, y + dy, 0.22), 0.012, 0.45, iron)
+                cyl((x + dx, y + back * 0.18, 0.68), 0.012, 0.44, iron)
+            box((x, y + back * 0.185, 0.84), (0.42, 0.03, 0.2), seat, bevel=0.012)
+        lathe([(0, 0), (0.03, 0), (0.036, 0.11), (0.033, 0.11), (0.028, 0.008), (0, 0.008)], mat("gelas", (0.75, 0.85, 0.88), 0.08, coat=1), (x, 1.6, 0.796))
+    box((0.15, 1.62, 0.87), (0.32, 0.02, 0.15), mat("kartu", (0.95, 0.92, 0.82), 0.8), (-0.2, 0, 0), 0.003)
+    lettering("RESERVASI\nRaka, 8 orang", (0.15, 1.598, 0.873), 0.034, mat("tinta", (0.08, 0.06, 0.05), 0.6), (math.pi / 2 - 0.2, 0, 0), 0.0004)
+    for x in (-0.9, 0.15, 1.2):
+        cyl((x, 1.75, 3.1), 0.006, 1.7, iron)
+        lathe([(0.03, 0.17), (0.05, 0.15), (0.17, 0.0)], mat("kap", (0.05, 0.16, 0.13), 0.35, coat=0.4), (x, 1.75, 2.1), 0.006)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.045, location=(x, 1.75, 2.13))
+        done(bpy.context.object, emit((1, 0.72, 0.36), 12), True)
+        bulb((x, 1.75, 2.02), 32, (1, 0.72, 0.4), 0.05)
+    shelf = wood("rak", (0.34, 0.19, 0.09))
+    for z in (1.75, 2.35):
+        box((-2.0, 2.8, z), (1.3, 0.26, 0.04), shelf)
+        for i in range(6):
+            c = ((0.75, 0.5, 0.2), (0.2, 0.42, 0.36), (0.85, 0.82, 0.72))[(i + int(z)) % 3]
+            cyl((-2.5 + i * 0.2, 2.78, z + 0.11), 0.05, 0.18, mat("stoples", c, 0.25, coat=0.6), bevel=0.01)
+    box((2.1, 2.88, 2.1), (1.15, 0.04, 0.8), wood("bingkai", (0.3, 0.16, 0.08)), bevel=0.01)
+    box((2.1, 2.855, 2.1), (1.05, 0.01, 0.7), mat("papan", (0.05, 0.07, 0.065), 0.9), bevel=0)
+    chalk = mat("kapur", (0.85, 0.85, 0.8), 0.95)
+    lettering("KOPI\nTEH\nROTI BAKAR", (2.1, 2.845, 2.1), 0.15, chalk)
+    plant((-2.75, 1.6, 0), 1.7, 11)
+    plant((2.9, 1.9, 0), 1.6, 10)
+    light((-2.6, -2.8, 3.4), (0, 1.2, 1.0), 130, 1.6, (1, 0.84, 0.66))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+def insert_meja():
+    """Meja kosong dan kartu reservasi dari dekat."""
+    kafe()
+    light((-0.5, 0.2, 2.0), (0.15, 1.62, 0.85), 14, 0.4, (1, 0.84, 0.62))
+    camera((0.55, -0.35, 1.5), (0.17, 1.65, 0.8), 44, 2.4, (0.15, 1.6, 0.87))
+
+
+def kamar_raka():
+    """Kamar Raka: dinding merah bata muda, rak buku, gitar, kipas, tempat tidur di kiri."""
+    world((0.08, 0.07, 0.14), 0.5)
+    box((0, 0.6, -0.05), (6, 5, 0.1), wood("lantai", (0.36, 0.22, 0.12), 0.4), bevel=0)
+    box((0, 1.55, 2.4), (6, 0.1, 5.0), mat("tembok", (0.66, 0.42, 0.4), 0.9, 0.12, 9, vary=0.1), bevel=0)
+    box((-1.2, 0.95, 0.2), (1.7, 1.05, 0.4), wood("dipan", (0.25, 0.14, 0.08)), bevel=0.02)
+    box((-1.2, 0.93, 0.48), (1.66, 1.0, 0.18), mat("seprai", (0.2, 0.42, 0.36), 0.95, 0.5, 16, vary=0.25), bevel=0.07)
+    box((-1.65, 1.15, 0.65), (0.6, 0.42, 0.17), mat("bantal", (0.9, 0.84, 0.7), 0.95, 0.25, 14), (0, 0, -0.12), 0.075)
+    shelf = wood("rak", (0.4, 0.23, 0.12))
+    for z in (1.55, 2.05):
+        box((1.15, 1.38, z), (1.25, 0.26, 0.035), shelf)
+        x = 0.6
+        while x < 1.65:
+            w, h = 0.03 + rnd.random() * 0.035, 0.22 + rnd.random() * 0.12
+            box((x, 1.36, z + 0.02 + h / 2), (w, 0.18, h), mat("buku", rnd.choice(((0.7, 0.2, 0.15), (0.15, 0.3, 0.5), (0.85, 0.7, 0.3), (0.2, 0.42, 0.3), (0.85, 0.82, 0.75))), 0.7), bevel=0.002)
+            x += w + 0.004
+    g = wood("gitar", (0.62, 0.34, 0.12))
+    for z, r in ((0.34, 0.21), (0.64, 0.16)):
+        o = cyl((1.55, 1.3, z), r, 0.1, g, (math.pi / 2 - 0.1, 0, 0), 0.01)
+    cyl((1.55, 1.235, 0.5), 0.05, 0.02, mat("lubang", (0.03, 0.02, 0.02), 0.8), (math.pi / 2 - 0.1, 0, 0))
+    box((1.55, 1.36, 1.05), (0.05, 0.03, 0.62), wood("leher", (0.2, 0.1, 0.05)), (-0.1, 0, 0), 0.004)
+    box((-1.1, 1.49, 1.95), (0.8, 0.02, 1.0), mat("poster", (0.9, 0.72, 0.25), 0.6), bevel=0.002)
+    cyl((-1.1, 1.478, 2.02), 0.26, 0.008, mat("bulat", (0.12, 0.25, 0.4), 0.6), (math.pi / 2, 0, 0))
+    bulb((0.1, 0.1, 2.75), 85, (1, 0.82, 0.6), 0.15)
+    light((-2.6, -2.8, 3.2), (0, 0.8, 0.9), 95, 1.6, (1, 0.86, 0.72))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+def lapis_motor():
+    """Bagian depan skuter tanpa merek, latar transparan; pengendara digambar di belakangnya."""
+    studio_light()
+    paint = mat("cat", (0.004, 0.13, 0.17), 0.2, coat=1)
+    cream = mat("krem", (0.88, 0.82, 0.66), 0.3, coat=0.6)
+    dark = mat("karet", (0.03, 0.03, 0.035), 0.6)
+    chrome = mat("krom", (0.8, 0.8, 0.82), 0.12, metal=1)
+    wheel = lathe([(0.0, -0.05), (0.13, -0.05), (0.205, -0.055), (0.23, -0.03), (0.23, 0.03), (0.205, 0.055), (0.13, 0.05), (0, 0.05)], dark, (0, 0.02, 0.22))
+    wheel.rotation_euler = (0, math.pi / 2, 0)
+    box((0, 0.0, 0.4), (0.17, 0.42, 0.11), paint, bevel=0.05)
+    box((0, 0.1, 0.68), (0.42, 0.13, 0.56), paint, (-0.14, 0, 0), 0.062)
+    box((0, 0.03, 0.62), (0.11, 0.04, 0.42), cream, (-0.14, 0, 0), 0.018)
+    box((0, 0.13, 1.0), (0.3, 0.17, 0.17), paint, bevel=0.06)
+    lamp = lathe([(0, 0), (0.05, 0.003), (0.08, 0.014), (0.088, 0.03)], emit((1, 0.93, 0.74), 2.4), (0, 0.03, 1.0))
+    lamp.rotation_euler = (-math.pi / 2, 0, 0)
+    ring = [(0.092 * math.cos(i * math.pi / 12), 0.045, 1.0 + 0.092 * math.sin(i * math.pi / 12)) for i in range(24)]
+    tube(ring, 0.009, chrome, True)
+    for s in (-1, 1):
+        tube([(s * 0.1, 0.14, 1.04), (s * 0.2, 0.15, 1.07), (s * 0.28, 0.17, 1.075), (s * 0.33, 0.19, 1.07)], 0.013, chrome)
+        cyl((s * 0.365, 0.2, 1.068), 0.021, 0.13, dark, (0, math.pi / 2, s * 0.25), 0.004)
+        tube([(s * 0.26, 0.15, 1.09), (s * 0.3, 0.13, 1.2), (s * 0.35, 0.12, 1.3)], 0.006, chrome)
+        o = cyl((s * 0.375, 0.115, 1.35), 0.06, 0.014, dark, (math.pi / 2, 0, 0), 0.005)
+        o.scale = (1.25, 0.85, 1)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.034, location=(s * 0.18, 0.05, 0.86))
+        done(bpy.context.object, emit((1, 0.2, 0.0), 0.3), True)
+    light((0.8, -1.4, 2.0), (0, 0, 0.8), 14, 0.6, (1, 0.8, 0.55))
+    light((-1.2, -0.8, 1.6), (0, 0, 0.8), 9, 0.6, (0.6, 0.75, 1))
+    camera((0, -3.4, 1.0), (0, 0, 0.72), 85)
+
+
+SCENES = {f.__name__: f for f in (teras, kamar, kamar_kos, kamar_raka, gang_malam, insert_jalan, jalan_kota, kafe, insert_meja, lapis_motor, dapur, insert_telepon, pegang_hairdryer, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
-held = NAME.startswith("pegang_")
+held = NAME.startswith(("pegang_", "lapis_"))
 r = scene.render
 r.engine = "CYCLES"
-r.resolution_x, r.resolution_y = (700, 700) if held else (1188, 2112)
+r.resolution_x, r.resolution_y = (1000, 1000) if NAME.startswith("lapis_") else (700, 700) if held else (1188, 2112)
 r.resolution_percentage = int(sys.argv[5]) if len(sys.argv) > 5 else 100
 if len(sys.argv) > 7:  # potongan pintu saja: xmin,xmax,ymin,ymax (0..1, dari bawah)
     r.use_border = r.use_crop_to_border = True
