@@ -17,11 +17,11 @@ export type Look = {
   /** garis mata (keriput) yang ikut menoleh, digambar dengan mata di 0,0 */ eyeMarks?: { left: string; right: string };
   /** kacamata mengikuti arah kepala */ glasses?: { color: string; lens: string; rx: number; ry: number; chain?: string };
   /** tas: tali diam di bahu, kantong mengayun dari pivot */ bag?: { strap: string; body: string; pivot: Point };
-  /** kain saku, digambar di atas tangan supaya tangan bisa masuk */ pocket?: string;
+  /** mulut saku celana (kaki kiri layar): garis miring dari a ke b; kain paha di bawahnya menutup jari saat tangan ada di dekat `hand` */ pocket?: { a: Point; b: Point; hand: Point; color: string };
   /** kaki bersendi; sepatu digambar dengan mata kaki di 0,0 */
   leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; skirt?: boolean };
 };
-export type Prop = { file: string; hand: "left" | "right"; width: number; height: number; dx: number; dy: number; rotate: number };
+export type Prop = { file: string; hand: "left" | "right"; width: number; height: number; dx: number; dy: number; rotate: number; /** gambar sudah berisi tangan yang menggenggam: tangan boneka disembunyikan, gambar di depan lengan baju */ grip?: boolean };
 /** bukaan, lebar, gigi (0..1) */
 export type Lips = [number, number, number];
 
@@ -99,14 +99,15 @@ const Arm = ({ look, side, target, shape, wrist, shoulder, prop }: { look: Look;
     <g>
       {run(Math.min(1, arm.sleeveTo), 2, (t) => skin(t) + 4, look.skinDark)}
       {run(Math.min(1, arm.sleeveTo) - 0.2, 2, skin, look.skin)}
-      {prop ? (
+      {prop && !prop.grip ? (
         <image href={staticFile(prop.file)} x={h[0] - prop.width / 2 + prop.dx} y={h[1] - prop.height / 2 + prop.dy} width={prop.width} height={prop.height}
           transform={`rotate(${prop.rotate + wrist} ${h[0]} ${h[1]})`} />
       ) : null}
-      <g transform={`translate(${h[0]} ${h[1]}) rotate(${angle + Math.max(-(arm.bend ?? 32), Math.min(arm.bend ?? 32, wrist))}) scale(0.94)`}><Hand look={look} shape={shape} flip={side === "left" ? 1 : -1} /></g>
+      {prop?.grip ? null : <g transform={`translate(${h[0]} ${h[1]}) rotate(${angle + Math.max(-(arm.bend ?? 32), Math.min(arm.bend ?? 32, wrist))}) scale(0.94)`}><Hand look={look} shape={shape} flip={side === "left" ? 1 : -1} /></g>}
       {run(0.3, stop, (t) => cloth(t) + 5 * ease((t - 0.3) / 0.35), arm.sleeveDark)}
       {run(0, stop, cloth, arm.sleeve)}
       <rect x={-22} y={-cuffWidth / 2} width={27} height={cuffWidth} rx={10} fill={arm.cuff} transform={`translate(${end[0]} ${end[1]}) rotate(${cuffAngle})`} />
+      {prop?.grip ? <image href={staticFile(prop.file)} x={h[0] - prop.width / 2 + prop.dx} y={h[1] - prop.height / 2 + prop.dy} width={prop.width} height={prop.height} transform={`rotate(${prop.rotate + wrist} ${h[0]} ${h[1]})`} /> : null}
     </g>
   );
 };
@@ -132,6 +133,21 @@ const Legs = ({ look, hipShift, feet, bob, turn }: { look: Look; hipShift: numbe
           </g>
         );
       })}
+    </g>
+  );
+};
+
+/** Paha digambar lagi di atas tangan, dipotong di bawah mulut saku, jadi bentuknya selalu sama dengan celana. */
+const Pocket = ({ look, pocket, hand, ...legs }: { look: Look; pocket: NonNullable<Look["pocket"]>; hand: Point; hipShift: number; feet: [Point, Point]; bob: number; turn: number }) => {
+  const { color } = pocket;
+  const [a, b] = [pocket.a, pocket.b].map((p): Point => [p[0] + legs.hipShift, p[1] - legs.bob]);
+  const id = `saku-${look.id}`;
+  const near = Math.hypot(hand[0] - pocket.hand[0], hand[1] - pocket.hand[1]) < 52;
+  return (
+    <g>
+      <clipPath id={id}><path d={`M${a[0]} ${a[1]} L${b[0]} ${b[1]} L${b[0] - 60} ${b[1] + 55} V${b[1] + 150} H${a[0] + 26} V${a[1]}Z`} /></clipPath>
+      {near ? <g clipPath={`url(#${id})`}><Legs look={look} {...legs} /></g> : null}
+      <path d={`M${a[0]} ${a[1]} L${b[0]} ${b[1]}`} stroke={color} strokeWidth={6} strokeLinecap="round" />
     </g>
   );
 };
@@ -324,8 +340,8 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
         {sit ? <g transform={`translate(0 ${-lift})`}><Lap look={look} feet={state.feet} /></g> : null}
         <Arm look={look} side="left" target={pose.left} shape={held("left") ? HANDS.pegang : state.handL} wrist={pose.wristL} shoulder={shoulder(look.arm.left)} prop={held("left")} />
         <Arm look={look} side="right" target={pose.right} shape={held("right") ? HANDS.pegang : state.handR} wrist={pose.wristR} shoulder={shoulder(look.arm.right)} prop={held("right")} />
-        {look.pocket ? <Svg html={look.pocket} /> : null}
       </g>
+      {look.pocket && !sit ? <Pocket look={look} pocket={look.pocket} hand={pose.left} hipShift={pose.hip} feet={state.feet} bob={state.bob} turn={turn} /> : null}
     </svg>
   );
 };
