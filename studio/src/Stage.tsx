@@ -212,8 +212,9 @@ const gradeAt = (grades: Grade[], t: number): Omit<Grade, "at" | "seconds"> => {
   const mix = (a: number[], b: number[], p: number) => a.map((v, i) => v + (b[i] - v) * p);
   let now: Omit<Grade, "at" | "seconds"> = grades[0];
   for (const g of grades.slice(1)) {
-    if (t < g.at) break;
-    const p = easeInOut((t - g.at) / Math.max(0.001, g.seconds));
+    if (t < g.at - 1e-6) break;
+    // potongan (seconds sangat kecil) harus penuh sejak frame pertama, kalau tidak berkedip satu frame
+    const p = g.seconds < 0.034 ? 1 : easeInOut((t - g.at) / g.seconds);
     const [sat, bright, edge] = mix([now.sat, now.bright, now.edge], [g.sat, g.bright, g.edge], p);
     now = { sat, bright, edge, top: mix(now.top, g.top, p) as Rgba, bottom: mix(now.bottom, g.bottom, p) as Rgba, light: mix(now.light, g.light, p) as Rgba, glow: mix(now.glow, g.glow, p) as [number, number, number] };
   }
