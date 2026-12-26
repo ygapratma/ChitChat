@@ -52,15 +52,15 @@ test("pelanggaran ditolak dengan alasannya", () => {
     assert.match(stderr, pola);
 });
 
-test("video episode seri di bawah 60 detik ditolak", () => {
+test("video episode seri di bawah 60 detik hanya diperingatkan", () => {
   const dir = paket("2027-01-05-pendek", { jenis: "video", seri: "X", durasi_detik: 1 });
   for (const n of ["01", "02"]) rmSync(join(dir, `2027-01-05-pendek-${n}.jpg`));
   gambar(join(dir, "2027-01-05-pendek-cover.jpg"), "1080x1920");
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=teal:s=1080x1920:d=1",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", join(dir, "2027-01-05-pendek-final.mp4")]);
-  const { status, stderr } = periksa(dir);
-  assert.equal(status, 1);
-  assert.match(stderr, /60-90 detik/);
+  const { status, stdout, stderr } = periksa(dir);
+  assert.equal(status, 0, stderr);
+  assert.match(stdout + stderr, /60-90 detik/);
 });
 
 test("unggah ke Drive: folder dibuat sekali, meta.json terakhir, gagal dibersihkan", async () => {

@@ -129,7 +129,7 @@ function periksa(folder) {
       if (besar >= BATAS_VIDEO) salah(`${f}: ${(besar / 1e6).toFixed(1)} MB, harus di bawah 100 MB`);
       if (besar < 15e6 || besar > 35e6) ingat(`${f}: ${(besar / 1e6).toFixed(1)} MB, di luar target 15-35 MB`);
       if (!(Math.abs(meta.durasi_detik - info.durasi) <= 0.5)) salah(`meta.json: durasi_detik ${meta.durasi_detik}, video ${info.durasi.toFixed(1)} detik`);
-      if (seri && (info.durasi < 60 || info.durasi > 90)) salah(`episode seri harus 60-90 detik, ini ${info.durasi.toFixed(1)}`);
+      if (seri && (info.durasi < 60 || info.durasi > 90)) ingat(`episode seri ${info.durasi.toFixed(1)} detik, di luar sasaran 60-90 detik`);
     } else {
       const boleh = meta.jenis === "video" ? ["1080x1920"] : ["1080x1920", "1080x1350", "1080x1080"];
       if (info.codec !== "mjpeg") salah(`${f}: bukan JPEG`);
