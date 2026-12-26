@@ -10,7 +10,7 @@ export type StageShot = {
   /** redup: gelap merambat dari tepi ke titik terang; kuat dari awal ke akhir shot (0..1) */ dim?: { at: [number, number]; from: number; to: number };
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
-  /** tampilan panggilan video di HP: jempol menutup kamera, atau kamera mati. since = detik mulai panggilan */ call?: { kind: "gambar" | "jempol" | "hitam"; since: number; skin?: string };
+  /** tampilan panggilan video di HP: jempol menutup kamera, atau kamera mati. since = detik mulai panggilan */ call?: { kind: "gambar" | "jempol" | "hitam"; since: number; skin?: string; /** jempol mendekati tombol tutup: mulai, berhenti */ thumb?: [number, number] };
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
@@ -18,7 +18,7 @@ export type StageProps = {
   duration: number; note: string; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
-  titles?: { text: string; from: number; to: number }[];
+  titles?: { text: string; from: number; to: number; top?: number; gold?: boolean }[];
   /** kartu penutup bersambung */ next?: { from: number; title: string; text: string };
 };
 
@@ -61,6 +61,18 @@ const Plate = ({ file, zoom, at, blur }: { file: string; zoom: number; at: [numb
   <Img src={staticFile(file)} style={{ position: "absolute", left: -54, top: -96, width: 1188, height: 2112, transform: `scale(${zoom})`, transformOrigin: `${at[0]}px ${at[1]}px`, filter: blur ? `blur(${blur}px)` : undefined }} />
 );
 
+/** Jempol yang hendak menutup telepon, lalu berhenti dan mundur sedikit. */
+const Thumb = ({ from, stop, t, skin }: { from: number; stop: number; t: number; skin?: string }) => {
+  const p = easeInOut(Math.max(0, Math.min(1, (t - from) / (stop - from))));
+  const back = 70 * easeInOut(Math.max(0, Math.min(1, (t - stop - 0.12) / 0.4)));
+  return (
+    <svg viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, transform: `translate(${(1 - p) * 90}px, ${(1 - p) * 420 + back}px)`, filter: "drop-shadow(-10px 14px 12px #000a)" }}>
+      <path d="M790 2400 C740 2100 640 1900 575 1770 C520 1660 540 1585 600 1572 C665 1560 720 1610 765 1690 C850 1830 960 2000 1010 2400 Z" fill={skin ?? "#d9773d"} />
+      <path d="M566 1655 C560 1610 580 1590 612 1588 C650 1590 676 1622 690 1660 C660 1690 600 1700 566 1655Z" fill="#f3c9a4" opacity=".9" />
+    </svg>
+  );
+};
+
 /** Bingkai layar HP saat panggilan video: nama, hitungan waktu, sinyal penuh, tombol. */
 const CallView = ({ call, t }: { call: NonNullable<StageShot["call"]>; t: number }) => {
   const s = Math.max(0, Math.floor(t - call.since));
@@ -83,7 +95,7 @@ const CallView = ({ call, t }: { call: NonNullable<StageShot["call"]>; t: number
         </svg>
       ) : null}
       {off ? (
-        <div style={{ position: "absolute", top: 640, width: "100%", textAlign: "center" }}>
+        <div style={{ position: "absolute", top: 420, width: "100%", textAlign: "center" }}>
           <div style={{ width: 270, height: 270, borderRadius: "50%", background: "#e8b04b", margin: "0 auto", font: `900 150px/270px ${FONT}` }}>M</div>
           <div style={{ font: `900 70px/1.3 ${FONT}`, marginTop: 34 }}>Mama</div>
           <div style={{ font: `700 38px/1.3 ${FONT}`, color: "#aab2c0" }}>Kamera mati, suara menyala</div>
@@ -102,6 +114,7 @@ const CallView = ({ call, t }: { call: NonNullable<StageShot["call"]>; t: number
           {i === 1 ? <div style={{ width: 70, height: 24, borderRadius: 12, background: "#fff" }} /> : i === 0 ? <div style={{ width: 30, height: 56, borderRadius: 15, background: "#fff" }} /> : <div style={{ width: 58, height: 42, borderRadius: 9, background: "#fff", opacity: off ? 0.35 : 1 }} />}
         </div>)}
       </div>
+      {call.thumb ? <Thumb from={call.thumb[0]} stop={call.thumb[1]} t={t} skin={call.skin} /> : null}
     </AbsoluteFill>
   );
 };
@@ -170,8 +183,8 @@ export const Stage = (props: StageProps) => {
         <span style={{ background: "rgba(10,10,25,.72)", borderRadius: 8, padding: "4px 12px" }}>{props.note}</span>
       </div> : null}
       {props.titles?.filter((x) => t >= x.from && t < x.to).map((x) => (
-        <div key={x.text} style={{ position: "absolute", left: 120, top: 318, width: 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
-          <span style={{ display: "inline-block", background: "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 39px/1.2 ${FONT}` }}>{x.text}</span>
+        <div key={x.text} style={{ position: "absolute", left: 120, top: x.top ?? 318, width: 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
+          <span style={{ display: "inline-block", background: x.gold ? "#ffd84d" : "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 39px/1.2 ${FONT}` }}>{x.text}</span>
         </div>
       ))}
       {props.next && t >= props.next.from ? (

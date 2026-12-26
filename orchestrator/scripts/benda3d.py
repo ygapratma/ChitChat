@@ -886,21 +886,32 @@ def puskes():
     orang(0.72, 1.0, head="sanggul", s=0.95)
 
 
-def puskes_dapur():
-    """Dapur palsu: dua pasien membentangkan taplak, satu memegang wajan, satu siap berkokok."""
-    ruang_puskes()
-    kain = textured(1.75, 1.5, "taplak.png", (0, 0.72, 1.32), (math.pi / 2, 0, 0), rough=0.95)
+def taplak(low=0.0):
+    """Dua pasien membentangkan taplak; low = seberapa jauh taplaknya turun."""
+    kain = textured(1.75, 1.5, "taplak.png", (0, 0.92, 1.32 - low), (math.pi / 2, 0, 0), rough=0.95)
     for v in kain.data.vertices:
         u = v.co.x / 1.75 + 0.5
         k = v.co.y / 1.5 + 0.5
         v.co.z += 0.035 * math.sin(u * 26 + k) * (1.2 - 0.6 * k)
-        v.co.y -= 0.1 * math.sin(math.pi * u) * k
-    orang(-1.08, 0.82, False, ((-1.0, 0.62, 1.2), (-0.86, 0.66, 2.03)), 1.02, "peci", 0.8)
-    orang(1.08, 0.82, False, ((0.86, 0.66, 2.03), (1.0, 0.62, 1.2)), 1.0, "sanggul", -0.8)
-    orang(0.42, 1.15, False, ((0.2, 0.95, 2.02), (0.62, 0.95, 2.02)), 1.12, "kerudung")
-    besi = mat("wajan", (0.05, 0.05, 0.055), 0.35, metal=0.8)
-    tube([(0.2, 0.95, 2.02), (0.15, 0.93, 2.2), (0.12, 0.92, 2.36)], 0.014, wood("gagangwajan"))
-    lathe([(0, 0), (0.1, 0.0), (0.19, 0.07), (0.205, 0.09)], besi, (0.12, 0.9, 2.52), 0.006).rotation_euler = (1.25, 0, 0)
+        v.co.y -= (0.1 + 0.3 * low) * math.sin(math.pi * u) * k
+    top = 2.03 - low
+    orang(-1.13, 0.78, False, ((-1.3, 0.62, 0.86), (-0.86, 0.74, top)), 1.0, "peci", 0.8)
+    orang(1.13, 0.78, False, ((0.86, 0.74, top), (1.3, 0.62, 0.86)), 1.0, "sanggul", -0.8)
+
+
+def puskes_dapur():
+    """Dapur palsu: dua pasien membentangkan taplak, satu mengangkat wajan di belakangnya."""
+    ruang_puskes()
+    taplak()
+    orang(0.42, 1.25, False, ((0.22, 1.1, 2.0), (0.62, 1.1, 1.6)), 1.12, "kerudung")
+    tube([(0.22, 1.08, 2.0), (0.15, 1.07, 2.1), (0.08, 1.06, 2.2)], 0.018, wood("gagangwajan"))
+    lathe([(0, 0), (0.12, 0.004), (0.2, 0.03), (0.235, 0.065)], mat("wajan", (0.03, 0.03, 0.035), 0.55), (-0.05, 1.06, 2.36), 0.01).rotation_euler = (1.15, 0.0, -0.25)
+
+
+def puskes_turun():
+    """Taplaknya pelan-pelan turun, tidak ada lagi yang pura-pura."""
+    ruang_puskes()
+    taplak(0.62)
 
 
 def pasien(hands, head, face=0.0, loc=(0, 0.55)):
@@ -999,7 +1010,7 @@ def insert_dering():
     camera((0.0, -0.17, 0.43), (0.004, -0.012, 0.0), 50, 6)
 
 
-SCENES = {f.__name__: f for f in (puskes, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+SCENES = {f.__name__: f for f in (puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")
