@@ -64,7 +64,7 @@ Ukuran gambar: 1080x1920, 1080x1350, atau 1080x1080.
 }
 ```
 
-`seri`, `episode`, dan `penjernih` opsional. `durasi_detik` hanya untuk video. Konten seri wajib 60-90 detik dan `label_ai` true.
+`seri`, `episode`, dan `penjernih` opsional. `durasi_detik` hanya untuk video. Konten seri wajib `label_ai` true. Sasaran durasinya 60-90 detik; di luar itu hanya muncul peringatan.
 
 ## caption.md
 
