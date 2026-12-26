@@ -915,11 +915,11 @@ def pasien(hands, head, face=0.0, loc=(0, 0.55)):
 
 
 def pasien_kompor():
-    pasien(((-0.07, 0.3, 1.53), (0.07, 0.3, 1.53)), "peci")
+    pasien(((-0.06, 0.32, 1.44), (0.06, 0.32, 1.44)), "peci")
 
 
 def pasien_batuk():
-    pasien(((-0.02, 0.32, 1.5), (0.03, 0.36, 1.22)), "peci", 0.4, (0.05, 0.52))
+    pasien(((-0.02, 0.33, 1.44), (0.03, 0.36, 1.2)), "peci", 0.4, (0.05, 0.52))
 
 
 def pasien_ayam():

@@ -19,6 +19,7 @@ export const MOODS: Record<string, Partial<Face>> = {
   curiga: { open: 0.36, browY: 6, browTilt: -0.45, smile: -0.4, lookX: 0.5 },
   sedih: { open: 0.5, browY: -4, browTilt: 1, smile: -0.8, lookY: 0.5 },
   haru: { open: 0.66, browY: -8, browTilt: 0.9, smile: 0.35, tears: 1, blush: 0.5 },
+  terpukul: { open: 0.6, browY: -8, browTilt: 1, smile: -0.6, tears: 1, blush: 0.35 },
   malu: { open: 0.45, browY: -8, browTilt: 0.5, smile: 0.3, lookX: -0.7, lookY: 0.6, blush: 1 },
 };
 export const face = (mood: string): Face => ({ ...base, ...MOODS[mood] });
