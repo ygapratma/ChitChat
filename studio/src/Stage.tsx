@@ -10,6 +10,7 @@ export type StageShot = {
   /** redup: gelap merambat dari tepi ke titik terang; kuat dari awal ke akhir shot (0..1) */ dim?: { at: [number, number]; from: number; to: number };
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
+  /** tampilan panggilan video di HP: jempol menutup kamera, atau kamera mati. since = detik mulai panggilan */ call?: { kind: "gambar" | "jempol" | "hitam"; since: number; skin?: string };
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
 };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
@@ -60,6 +61,51 @@ const Plate = ({ file, zoom, at, blur }: { file: string; zoom: number; at: [numb
   <Img src={staticFile(file)} style={{ position: "absolute", left: -54, top: -96, width: 1188, height: 2112, transform: `scale(${zoom})`, transformOrigin: `${at[0]}px ${at[1]}px`, filter: blur ? `blur(${blur}px)` : undefined }} />
 );
 
+/** Bingkai layar HP saat panggilan video: nama, hitungan waktu, sinyal penuh, tombol. */
+const CallView = ({ call, t }: { call: NonNullable<StageShot["call"]>; t: number }) => {
+  const s = Math.max(0, Math.floor(t - call.since));
+  const clock = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  const off = call.kind === "hitam";
+  return (
+    <AbsoluteFill style={{ color: "#fff", fontFamily: FONT }}>
+      {off ? <AbsoluteFill style={{ background: "#0b0d12" }} /> : null}
+      {call.kind === "jempol" ? (
+        <svg viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, transform: `translate(${Math.sin(t * 3.1) * 14}px, ${Math.sin(t * 2.3) * 18}px) rotate(${Math.sin(t * 1.9) * 1.6}deg)` }}>
+          <defs><radialGradient id="jempol" cx=".42" cy=".36" r=".75"><stop offset="0" stopColor="#fff" stopOpacity=".35" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#5a1f0a" stopOpacity=".55" /></radialGradient><filter id="kabur"><feGaussianBlur stdDeviation="7" /></filter></defs>
+          <g filter="url(#kabur)">
+            <path d="M150 2050 C110 1500 90 1050 190 720 C280 420 470 300 640 330 C850 370 960 600 985 900 C1015 1300 1010 1700 1060 2050 Z" fill={call.skin ?? "#d98a55"} />
+            <path d="M150 2050 C110 1500 90 1050 190 720 C280 420 470 300 640 330 C850 370 960 600 985 900 C1015 1300 1010 1700 1060 2050 Z" fill="url(#jempol)" />
+          </g>
+          <g fill="none" stroke="#8a4320" strokeOpacity=".28" strokeWidth="9" strokeLinecap="round">
+            {[90, 150, 210, 270, 330].map((r) => <path key={r} d={`M${600 - r} ${860 + r * 0.35} C${600 - r} ${860 - r * 1.15} ${600 + r} ${860 - r * 1.15} ${600 + r} ${860 + r * 0.35}`} />)}
+            {[0, 1, 2].map((i) => <path key={i} d={`M250 ${1330 + i * 26} Q600 ${1380 + i * 26} 950 ${1320 + i * 26}`} />)}
+          </g>
+        </svg>
+      ) : null}
+      {off ? (
+        <div style={{ position: "absolute", top: 640, width: "100%", textAlign: "center" }}>
+          <div style={{ width: 270, height: 270, borderRadius: "50%", background: "#e8b04b", margin: "0 auto", font: `900 150px/270px ${FONT}` }}>M</div>
+          <div style={{ font: `900 70px/1.3 ${FONT}`, marginTop: 34 }}>Mama</div>
+          <div style={{ font: `700 38px/1.3 ${FONT}`, color: "#aab2c0" }}>Kamera mati, suara menyala</div>
+          <div style={{ display: "flex", justifyContent: "center", gap: 13, height: 90, alignItems: "center", marginTop: 26 }}>
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} style={{ width: 13, borderRadius: 7, background: "#52d37f", height: 18 + 60 * Math.abs(Math.sin(t * (5 + i * 0.7) + i * 1.3)) }} />)}
+          </div>
+        </div>
+      ) : null}
+      <AbsoluteFill style={{ boxShadow: "inset 0 0 0 22px #08090c", borderRadius: 84, outline: "80px solid #08090c" }} />
+      <div style={{ position: "absolute", left: 96, right: 96, top: 170, display: "flex", justifyContent: "space-between", alignItems: "center", textShadow: "0 2px 8px #000a" }}>
+        <div><div style={{ font: `900 46px/1.2 ${FONT}` }}>{off ? "Panggilan video" : "Mama"}</div><div style={{ font: `700 40px/1.3 ${FONT}`, color: "#8df0ad" }}>{clock}</div></div>
+        <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>{[18, 30, 42, 54].map((h) => <div key={h} style={{ width: 13, height: h, borderRadius: 4, background: "#fff", boxShadow: "0 2px 6px #0008" }} />)}</div>
+      </div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 1500, display: "flex", justifyContent: "center", gap: 54 }}>
+        {["#ffffff38", "#e0393e", "#ffffff38"].map((c, i) => <div key={i} style={{ width: 128, height: 128, borderRadius: "50%", background: c, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {i === 1 ? <div style={{ width: 70, height: 24, borderRadius: 12, background: "#fff" }} /> : i === 0 ? <div style={{ width: 30, height: 56, borderRadius: 15, background: "#fff" }} /> : <div style={{ width: 58, height: 42, borderRadius: 9, background: "#fff", opacity: off ? 0.35 : 1 }} />}
+        </div>)}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -97,6 +143,7 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
         const [x, y] = shot.dim.at;
         return <AbsoluteFill style={{ opacity: k, background: `radial-gradient(ellipse ${95 - 30 * k}% ${58 - 20 * k}% at ${x}px ${y}px, rgba(8,7,20,0) 30%, rgba(8,7,20,.55) 65%, rgba(6,5,16,.94) 100%)` }} />;
       })() : null}
+      {shot.call ? <CallView call={shot.call} t={t} /> : null}
       <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 75% at 50% 42%, transparent 55%, rgba(12,8,10,.5))" }} />
     </AbsoluteFill>
   );

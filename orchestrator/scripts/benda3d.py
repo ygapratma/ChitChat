@@ -809,7 +809,197 @@ def pegang_pancibuka():
     camera((0, -0.9, 0.16), (0, 0, 0), 90)
 
 
-SCENES = {f.__name__: f for f in (insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+# ---------- EP.03: puskesmas ----------
+def orang(x, y, seated=True, hands=None, s=1.0, head="polos", face=0.0):
+    """Siluet generik: satu warna, tanpa wajah. hands = dua titik tujuan tangan."""
+    m = mat("siluet", (0.085, 0.13, 0.17), 0.92)
+    z = 0.46 if seated else 0.86 * s
+    lathe([(0, 0), (0.17, 0), (0.185, 0.1), (0.165, 0.28), (0.19, 0.44), (0.165, 0.53), (0.07, 0.585), (0.055, 0.64), (0, 0.64)], m, (x, y, z)).scale = (s, 0.72 * s, s)
+    top = z + 0.74 * s
+    ball((x + face * 0.03, y - 0.01, top), (0.105 * s, 0.11 * s, 0.13 * s), m)
+    if head == "kerudung":
+        ball((x, y + 0.01, top), (0.132 * s, 0.13 * s, 0.155 * s), m)
+        lathe([(0.1, 0.0), (0.125, -0.06), (0.135, -0.12), (0.17, -0.19), (0.205, -0.27), (0.21, -0.33), (0, -0.33)], m, (x, y, top)).scale = (s, 0.82 * s, s)
+    elif head == "peci":
+        cyl((x, y, top + 0.105 * s), 0.1 * s, 0.09 * s, m, bevel=0.008)
+    elif head == "sanggul":
+        ball((x, y + 0.05, top + 0.13 * s), (0.065 * s,) * 3, m)
+    for i, d in enumerate((-1, 1)):
+        if seated:
+            tube([(x + d * 0.08, y, 0.52), (x + d * 0.09, y - 0.22, 0.53), (x + d * 0.1, y - 0.42, 0.5), (x + d * 0.1, y - 0.44, 0.28), (x + d * 0.1, y - 0.43, 0.05)], 0.07, m)
+        else:
+            tube([(x + d * 0.08, y, z + 0.1), (x + d * 0.09, y, z * 0.5), (x + d * 0.1, y, 0.05)], 0.075, m)
+        ball((x + d * 0.1, y - (0.5 if seated else 0.06), 0.04), (0.055, 0.12, 0.045), m)
+        sh = Vector((x + d * 0.185 * s, y, z + 0.47 * s))
+        h = Vector(hands[i]) if hands else Vector((x + d * 0.06, y - 0.3, 0.63 if seated else 0.8 * s))
+        mid = (sh + h) / 2 + Vector((d * 0.07, 0, -0.05))
+        tube([sh, sh * 0.5 + mid * 0.5, mid, mid * 0.5 + h * 0.5, h], 0.045 * s, m)
+        ball(h, (0.052, 0.052, 0.052), m)
+
+
+def bangku(y=1.0, xs=(-1.2, -0.72, -0.24, 0.24, 0.72, 1.2)):
+    seat = mat("kursi", (0.1, 0.42, 0.42), 0.35, coat=0.4)
+    besi = mat("rangka", (0.6, 0.62, 0.64), 0.3, metal=1)
+    box((0, y, 0.37), (xs[-1] - xs[0] + 0.5, 0.05, 0.05), besi)
+    for x in xs:
+        box((x, y - 0.02, 0.43), (0.43, 0.42, 0.035), seat, (0.05, 0, 0), 0.015)
+        box((x, y + 0.2, 0.7), (0.43, 0.035, 0.44), seat, (-0.13, 0, 0), 0.015)
+    for x in (xs[0], 0, xs[-1]):
+        box((x, y, 0.19), (0.05, 0.05, 0.36), besi)
+        box((x, y, 0.02), (0.06, 0.5, 0.03), besi)
+
+
+def tempel(image, x, z, w, h, y=1.49):
+    box((x, y + 0.004, z), (w + 0.03, 0.012, h + 0.03), mat("bingkai", (0.85, 0.85, 0.83), 0.5), bevel=0.003)
+    textured(w, h, image, (x, y - 0.006, z), (math.pi / 2, 0, 0), rough=0.6)
+
+
+def ruang_puskes():
+    world((0.72, 0.8, 0.85), 0.5)
+    tiles(4.8, 4.0, 0.4, mat("keramik", (0.72, 0.74, 0.72), 0.22, 0.03, 12, vary=0.1), mat("nat", (0.4, 0.42, 0.42), 0.9), y0=0.2)
+    box((0, 1.55, 2.4), (6, 0.1, 5.0), mat("tembok", (0.8, 0.8, 0.72), 0.9, 0.1, 9, vary=0.1), bevel=0)
+    box((0, 1.492, 0.6), (6, 0.02, 1.2), mat("tembokbawah", (0.2, 0.5, 0.46), 0.75, 0.08, 10, vary=0.15), bevel=0)
+    box((0, 1.485, 1.22), (6, 0.03, 0.04), mat("lis", (0.12, 0.34, 0.32), 0.6), bevel=0.004)
+    window(-1.15, 1.5, 2.05, 0.7, 0.8, mat("kusen", (0.75, 0.75, 0.72), 0.5), emit((0.85, 0.95, 1.0), 2.4), bars=False)
+    tempel("ruang.png", 0.0, 2.62, 1.0, 0.24)
+    tempel("poster1.png", 0.45, 1.95, 0.46, 0.65)
+    tempel("poster2.png", -0.3, 1.95, 0.46, 0.65)
+    # pengeras suara
+    box((1.12, 1.42, 2.55), (0.34, 0.16, 0.24), mat("toa", (0.12, 0.12, 0.13), 0.5), (0.25, 0, 0), 0.02)
+    cyl((1.12, 1.33, 2.53), 0.085, 0.02, mat("membran", (0.03, 0.03, 0.03), 0.8), (math.pi / 2 + 0.25, 0, 0))
+    # kulkas obat
+    box((1.38, 1.22, 0.72), (0.56, 0.5, 1.44), mat("kulkas", (0.85, 0.87, 0.88), 0.25, coat=0.5), bevel=0.03)
+    box((1.17, 0.95, 0.85), (0.025, 0.04, 0.4), mat("gagang", (0.5, 0.52, 0.54), 0.3, metal=1), bevel=0.008)
+    textured(0.3, 0.13, "kulkas.png", (1.4, 0.964, 1.2), (math.pi / 2, 0, 0))
+    plant((-1.62, 1.2, 0), 1.1)
+    bulb((0.0, 0.6, 3.0), 45, (0.95, 1, 1), 0.14)
+    light((-3, -3.0, 4.0), (0, 0.8, 0.8), 300, 1.8, (1, 0.97, 0.9))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+def puskes():
+    """Ruang tunggu: semua duduk berdua, satu kursi kosong."""
+    ruang_puskes()
+    bangku(xs=(-1.2, -0.72, -0.24, 0.24, 0.72))
+    orang(-1.2, 1.0, head="kerudung", face=0.6)
+    orang(-0.72, 1.0, head="peci", face=-0.6)
+    orang(0.72, 1.0, head="sanggul", s=0.95)
+
+
+def puskes_dapur():
+    """Dapur palsu: dua pasien membentangkan taplak, satu memegang wajan, satu siap berkokok."""
+    ruang_puskes()
+    kain = textured(1.75, 1.5, "taplak.png", (0, 0.72, 1.32), (math.pi / 2, 0, 0), rough=0.95)
+    for v in kain.data.vertices:
+        u = v.co.x / 1.75 + 0.5
+        k = v.co.y / 1.5 + 0.5
+        v.co.z += 0.035 * math.sin(u * 26 + k) * (1.2 - 0.6 * k)
+        v.co.y -= 0.1 * math.sin(math.pi * u) * k
+    orang(-1.08, 0.82, False, ((-1.0, 0.62, 1.2), (-0.86, 0.66, 2.03)), 1.02, "peci", 0.8)
+    orang(1.08, 0.82, False, ((0.86, 0.66, 2.03), (1.0, 0.62, 1.2)), 1.0, "sanggul", -0.8)
+    orang(0.42, 1.15, False, ((0.2, 0.95, 2.02), (0.62, 0.95, 2.02)), 1.12, "kerudung")
+    besi = mat("wajan", (0.05, 0.05, 0.055), 0.35, metal=0.8)
+    tube([(0.2, 0.95, 2.02), (0.15, 0.93, 2.2), (0.12, 0.92, 2.36)], 0.014, wood("gagangwajan"))
+    lathe([(0, 0), (0.1, 0.0), (0.19, 0.07), (0.205, 0.09)], besi, (0.12, 0.9, 2.52), 0.006).rotation_euler = (1.25, 0, 0)
+
+
+def pasien(hands, head, face=0.0, loc=(0, 0.55)):
+    """Satu siluet dari dekat di depan taplak."""
+    ruang_puskes()
+    textured(1.75, 1.5, "taplak.png", (-0.75, 0.95, 1.32), (math.pi / 2, 0, 0), rough=0.95)
+    orang(loc[0], loc[1], False, hands, 1.0, head, face)
+    for o in list(scene.objects):
+        if o.type == "CAMERA":
+            bpy.data.objects.remove(o)
+    camera((0.25, -2.0, 1.5), (0.0, 0.55, 1.42), 38)
+
+
+def pasien_kompor():
+    pasien(((-0.07, 0.3, 1.53), (0.07, 0.3, 1.53)), "peci")
+
+
+def pasien_batuk():
+    pasien(((-0.02, 0.32, 1.5), (0.03, 0.36, 1.22)), "peci", 0.4, (0.05, 0.52))
+
+
+def pasien_ayam():
+    pasien(((-0.26, 0.42, 1.2), (0.26, 0.42, 1.2)), "sanggul")
+
+
+def puskes_sepi():
+    """Setelah telepon: taplak terlipat di pangkuan, semua menunduk."""
+    ruang_puskes()
+    bangku(xs=(-1.2, -0.72, -0.24, 0.24, 0.72))
+    orang(-1.2, 1.0, head="peci", face=0.5)
+    orang(-0.72, 1.0, head="kerudung", face=0.5)
+    orang(0.72, 1.0, head="sanggul", face=-0.5)
+    textured(0.4, 0.26, "taplak.png", (-0.72, 0.72, 0.68), (0.25, 0, 0), puff=0.05, rough=0.95)
+
+
+def loket():
+    """Meja petugas: petugas siluet di balik meja, satu kursi pendamping kosong."""
+    ruang_puskes()
+    kayu = wood("mejaloket", (0.5, 0.33, 0.19))
+    box((-0.45, 0.95, 0.98), (1.75, 0.6, 0.05), kayu, bevel=0.01)
+    box((-0.45, 0.72, 0.48), (1.7, 0.04, 0.96), mat("depanmeja", (0.85, 0.86, 0.82), 0.6), bevel=0.01)
+    orang(-0.72, 1.28, False, ((-0.88, 0.95, 1.04), (-0.5, 0.95, 1.04)), 1.0, "kerudung", 0.5)
+    box((-0.15, 1.05, 1.22), (0.42, 0.04, 0.3), mat("monitor", (0.05, 0.05, 0.06), 0.3), (0, 0, -0.35), 0.01)
+    box((-0.15, 1.08, 1.04), (0.06, 0.06, 0.1), mat("kaki", (0.05, 0.05, 0.06), 0.3))
+    for i in range(6):
+        box((-1.12, 0.92, 1.01 + i * 0.012), (0.24, 0.3, 0.01), mat("map", ((0.75, 0.6, 0.3), (0.3, 0.5, 0.65))[i % 2], 0.8), (0, 0, 0.1 * math.sin(i * 2)), 0.002)
+    textured(0.6, 0.15, "loket.png", (-0.5, 0.695, 0.75), (math.pi / 2, 0, 0))
+    bangku(0.75, (0.78,))
+
+
+def insert_kulkas():
+    """Kulkas puskesmas terbuka: botol dan kotak obat berjajar."""
+    world((0.7, 0.8, 0.9), 0.3)
+    putih = mat("dalam", (0.86, 0.89, 0.91), 0.4)
+    box((0, 0.42, 0.6), (0.9, 0.03, 1.7), putih, bevel=0)
+    for x in (-0.36, 0.36):
+        box((x, 0.2, 0.6), (0.03, 0.46, 1.7), putih, bevel=0)
+    kaca = mat("rak", (0.7, 0.82, 0.86), 0.12, coat=0.6)
+    tutup = [mat(f"t{i}", c, 0.4) for i, c in enumerate(((0.75, 0.12, 0.12), (0.1, 0.35, 0.65), (0.15, 0.5, 0.3)))]
+    botol = [mat(f"b{i}", c, 0.12, coat=0.8) for i, c in enumerate(((0.35, 0.14, 0.04), (0.75, 0.82, 0.86), (0.3, 0.12, 0.03)))]
+    for r, z in enumerate((-0.05, 0.3, 0.65, 1.0)):
+        box((0, 0.2, z), (0.7, 0.42, 0.012), kaca, bevel=0.003)
+        for i in range(6):
+            x = -0.28 + i * 0.112
+            if (i + r) % 3 == 2:
+                h = 0.15 + 0.03 * rnd.random()
+                box((x, 0.1, z + h / 2 + 0.006), (0.092, 0.07, h), mat("dus", ((0.85, 0.87, 0.9), (0.9, 0.85, 0.7))[i % 2], 0.6), bevel=0.003)
+                textured(0.086, 0.086, "obat1.png" if i % 2 else "obat2.png", (x, 0.0635, z + h / 2), (math.pi / 2, 0, 0))
+            else:
+                s = 0.95 + 0.25 * rnd.random()
+                lathe([(0, 0), (0.038, 0), (0.04, 0.01), (0.04, 0.1 * s), (0.017, 0.125 * s), (0.017, 0.14 * s), (0, 0.14 * s)], botol[(i + r) % 3], (x, 0.12, z + 0.006))
+                cyl((x, 0.12, z + 0.148 * s), 0.021, 0.028, tutup[(i * 2 + r) % 3], bevel=0.003)
+                textured(0.062, 0.05, "obat1.png" if r % 2 else "obat2.png", (x, 0.0785, z + 0.055), (math.pi / 2, 0, 0))
+    light((0, 0.05, 1.55), (0, 0.2, 0.4), 9, 0.3, (0.88, 0.96, 1))
+    light((-0.4, -1.4, 1.0), (0, 0.2, 0.5), 12, 0.7, (1, 0.96, 0.9))
+    camera((0.0, -1.35, 0.62), (0, 0.2, 0.52), 50, 5)
+
+
+def insert_antre():
+    """Kertas antrean nomor 14 di pangkuan celemek hijau."""
+    world((0.7, 0.75, 0.8), 0.4)
+    kain = textured(1.2, 1.6, "polos.png", (0, 0, -0.03), puff=0.03, rough=0.95)
+    kain.data.materials[0] = mat("celemek", (0.13, 0.36, 0.22), 0.95, 0.35, 90, vary=0.1)
+    textured(0.15, 0.2, "antre.png", (0, 0, 0.022), (0, 0, 0.1), curl=0.012, rough=0.85)
+    light((-0.6, 0.5, 0.9), (0, 0, 0), 14, 0.35, (1, 0.96, 0.88))
+    camera((0.0, -0.2, 0.5), (0.0, 0.0, 0.0), 52, 6)
+
+
+def insert_dering():
+    """HP Mama berdering di pangkuan."""
+    world((0.7, 0.75, 0.8), 0.4)
+    kain = textured(1.2, 1.6, "polos.png", (0, 0, -0.03), puff=0.02, rough=0.95)
+    kain.data.materials[0] = mat("celemek", (0.13, 0.36, 0.22), 0.95, 0.35, 90, vary=0.1)
+    phone("dering.png", rot=0.05)
+    light((-0.6, 0.5, 0.9), (0, 0, 0), 10, 0.35, (1, 0.96, 0.88))
+    camera((0.0, -0.17, 0.43), (0.004, -0.012, 0.0), 50, 6)
+
+
+SCENES = {f.__name__: f for f in (puskes, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")
