@@ -1007,7 +1007,7 @@ def lapis_meja_mi():
     camera((0, -1.12, 0.78), (0, -0.05, -0.085), 66)
 
 
-def pegang_garpu():
+def pegang_garpu(isi=True):
     """Garpu dengan mi melilit; gagang di tengah gambar."""
     studio_light()
     metal = mat("garpu", (0.8, 0.8, 0.82), 0.18, metal=1)
@@ -1016,17 +1016,21 @@ def pegang_garpu():
     for i in range(4):
         tube([(-0.018 + i * 0.012, 0, 0.135), (-0.018 + i * 0.012, 0, 0.165), (-0.018 + i * 0.012, 0, 0.19)], 0.0028, metal)
     ms = [mat(f"mi{i}", c, 0.28, coat=0.5) for i, c in enumerate(((0.72, 0.38, 0.09), (0.8, 0.48, 0.14), (0.62, 0.3, 0.06)))]
-    for i in range(34):
+    for i in range(34 if isi else 0):
         z, w = 0.15 + rnd.uniform(-0.028, 0.03), 0.04 * rnd.uniform(0.75, 1.1)
         tube([(w * math.cos(a), 0.03 * math.sin(a), z + 0.008 * math.sin(a * 2 + i)) for a in [k * 0.785 for k in range(8)]], 0.0042, ms[i % 3], True)
-    for i in range(7):
+    for i in range(7 if isi else 0):
         x = -0.035 + i * 0.012
         d = rnd.uniform(0.05, 0.1)
         tube([(x, -0.02, 0.14), (x + 0.008, -0.026, 0.14 - d * 0.5), (x - 0.004, -0.022, 0.14 - d)], 0.0042, ms[i % 3])
     camera((0, -1.3, 0.0), (0, 0, 0.0), 95)
 
 
-SCENES = {f.__name__: f for f in (kasur_atas, lapis_selimut, dapur_kos, lapis_meja_mi, pegang_garpu, teras, kamar, kamar_kos, kamar_raka, gang_malam, insert_jalan, jalan_kota, kafe, insert_meja, lapis_motor, dapur, insert_telepon, pegang_hairdryer, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+def pegang_garpu_kosong():
+    pegang_garpu(False)
+
+
+SCENES = {f.__name__: f for f in (kasur_atas, lapis_selimut, dapur_kos, lapis_meja_mi, pegang_garpu, pegang_garpu_kosong, teras, kamar, kamar_kos, kamar_raka, gang_malam, insert_jalan, jalan_kota, kafe, insert_meja, lapis_motor, dapur, insert_telepon, pegang_hairdryer, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith(("pegang_", "lapis_"))

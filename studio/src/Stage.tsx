@@ -10,7 +10,7 @@ export type Actor = { name: string; x: number; top: number; height: number; keys
 /** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
 export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number };
 /** Layar HP penuh. Pesan muncul pada `at`; `ticks` 1 = terkirim saja, 2 = diterima; `typing` = sedang diketik sampai `at`. */
-export type Chat = { name: string; day: string; items: { text: string; me: boolean; at: number; time: string; ticks?: 1 | 2; typing?: number; day?: string }[]; focus?: { at: number; seconds: number; zoom: number; origin: [number, number] };
+export type Chat = { name: string; day: string; items: { text: string; me: boolean; at: number; time: string; ticks?: 1 | 2; typing?: number; /** kapan centangnya jadi biru */ read?: number; day?: string }[]; focus?: { at: number; seconds: number; zoom: number; origin: [number, number] };
   /** gambar profil */ avatar?: string; /** lawan bicara "sedang mengetik..." */ status?: { from: number; to: number }[]; /** HP bergetar pada detik ini */ buzz?: number[]; /** atas dan tinggi HP, serta ukuran huruf pesan */ size?: [number, number, number]; /** menggelapkan latar di belakang HP, 0..1 */ dim?: number };
 export type StageShot = {
   /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
@@ -151,8 +151,8 @@ const d = `M${a} ${y(a)} Q${(a + b) / 2} ${y((a + b) / 2) - 8} ${b} ${y(b)}`;
   );
 };
 
-const Ticks = ({ count, grow }: { count: 1 | 2; grow: number }) => (
-  <svg width={46 * grow} height={26 * grow} viewBox="0 0 46 26" style={{ marginLeft: 8, verticalAlign: "-3px" }} fill="none" stroke="#7d8b91" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
+const Ticks = ({ count, grow, read }: { count: 1 | 2; grow: number; read?: boolean }) => (
+  <svg width={46 * grow} height={26 * grow} viewBox="0 0 46 26" style={{ marginLeft: 8, verticalAlign: "-3px" }} fill="none" stroke={read ? "#2f9fe0" : "#7d8b91"} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round">
     <path d="M6 14 L13 21 L28 5" />{count === 2 ? <path d="M20 19 L22 21 L38 5" /> : null}
   </svg>
 );
@@ -186,7 +186,7 @@ const ChatScreen = ({ chat }: { chat: Chat }) => {
                   {m.day ? <div style={{ alignSelf: "center", background: "#d8e4ea", borderRadius: 14, padding: "4px 20px", font: `600 26px/1.4 ${FONT}`, color: "#4e5d66" }}>{m.day}</div> : null}
                   <div style={{ alignSelf: m.me ? "flex-end" : "flex-start", background: m.me ? "#d3f0c4" : "#fff", borderRadius: 24, padding: "14px 22px 8px", maxWidth: 600, boxShadow: "0 3px 5px rgba(0,0,0,.13)", opacity: p, transform: `translateY(${(1 - p) * 26}px)` }}>
                     {m.text}
-                    <div style={{ textAlign: "right", font: `500 24px/1.4 ${FONT}`, color: "#7d8b91" }}>{m.time}{m.ticks ? <Ticks count={m.ticks} grow={m.ticks === 1 && f ? 1 + 1.1 * easeInOut((t - f.at - 0.5) / 0.9) : 1} /> : null}</div>
+                    <div style={{ textAlign: "right", font: `500 24px/1.4 ${FONT}`, color: "#7d8b91" }}>{m.time}{m.ticks ? <Ticks count={m.ticks} read={m.read !== undefined && t >= m.read} grow={m.ticks === 1 && f ? 1 + 1.1 * easeInOut((t - f.at - 0.5) / 0.9) : 1} /> : null}</div>
                   </div>
                 </div>
               );
@@ -273,8 +273,9 @@ const gradeAt = (grades: Grade[], t: number): Omit<Grade, "at" | "seconds"> => {
   const mix = (a: number[], b: number[], p: number) => a.map((v, i) => v + (b[i] - v) * p);
   let now: Omit<Grade, "at" | "seconds"> = grades[0];
   for (const g of grades.slice(1)) {
-    if (t < g.at) break;
-    const p = easeInOut((t - g.at) / Math.max(0.001, g.seconds));
+    if (t < g.at - 1e-6) break;
+    // potongan (seconds sangat kecil) harus penuh sejak frame pertama, kalau tidak berkedip satu frame
+    const p = g.seconds < 0.034 ? 1 : easeInOut((t - g.at) / g.seconds);
     const [sat, bright, edge] = mix([now.sat, now.bright, now.edge], [g.sat, g.bright, g.edge], p);
     now = { sat, bright, edge, top: mix(now.top, g.top, p) as Rgba, bottom: mix(now.bottom, g.bottom, p) as Rgba, light: mix(now.light, g.light, p) as Rgba, glow: mix(now.glow, g.glow, p) as [number, number, number] };
   }

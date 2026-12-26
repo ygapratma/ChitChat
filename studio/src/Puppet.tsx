@@ -1,4 +1,4 @@
-import { staticFile } from "remotion";
+import { staticFile, useVideoConfig } from "remotion";
 import { HANDS, type State } from "./life";
 import { elbow, limb, type Face, type Point } from "./rig";
 
@@ -20,7 +20,7 @@ export type Look = {
   /** kaki bersendi; sepatu digambar dengan mata kaki di 0,0 */
   leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; /** alas kaki kedua bila berbeda sebelah */ shoeOther?: string; skirt?: boolean };
 };
-export type Prop = { file: string; hand: "left" | "right"; width: number; height: number; dx: number; dy: number; rotate: number };
+export type Prop = { file: string; hand: "left" | "right"; width: number; height: number; dx: number; dy: number; rotate: number; /** ganti gambar pada detik tertentu */ swap?: { at: number; file: string }[]; /** bergetar seperti HP */ buzz?: number[] };
 /** bukaan, lebar, gigi (0..1) */
 export type Lips = [number, number, number];
 
@@ -260,7 +260,15 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
     const outer = face.browTilt * 9;
     return <path d={`M${eye.at[0] - side * l} ${y + inner + 3} Q${eye.at[0]} ${y - 14 + (inner + outer) / 2} ${eye.at[0] + side * l} ${y + outer + 7}`} stroke={look.browColor} strokeWidth={look.brow.width} strokeLinecap="round" fill="none" />;
   };
-  const held = (hand: "left" | "right") => props.find((p) => p.hand === hand);
+  const { fps } = useVideoConfig();
+  const held = (hand: "left" | "right"): Prop | undefined => {
+    const p = props.find((x) => x.hand === hand);
+    if (!p?.swap && !p?.buzz) return p;
+    const t = frame / fps;
+    const file = (p.swap ?? []).reduce((now, s) => (t >= s.at ? s.file : now), p.file);
+    const shake = (p.buzz ?? []).reduce((sum, at) => { const d = t - at; return sum + ((d > 0 && d < 0.22) || (d > 0.34 && d < 0.56) ? Math.sin(d * 150) * 9 : 0); }, 0);
+    return { ...p, file, dx: p.dx + shake, rotate: p.rotate + shake * 0.5 };
+  };
   const drop = (frame % 50) / 50;
   const narrow = Math.cos(chest * 0.55);
   const shoulder = (p: Point): Point => [300 + (p[0] - 300) * narrow + chest * 12, p[1] - pose.shrug * 24 - breath * 3];
