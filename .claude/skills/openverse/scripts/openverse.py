@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -30,7 +31,8 @@ AKHIRAN = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "im
            "audio/x-flac": ".flac", "audio/mp4": ".m4a"}
 ROOT = Path(__file__).resolve().parents[4]
 STOK = Path(os.environ.get("OPENVERSE_STOK", ROOT / "studio/public/private/stok"))
-_token = None
+# di luar repo; token berlaku berjam-jam dan permintaan token sendiri dibatasi
+TOKEN = Path.home() / ".cache/openverse-token.json"
 
 
 def buka(url, data=None, token=None):
@@ -41,18 +43,26 @@ def buka(url, data=None, token=None):
 
 
 def token():
-    global _token
     cid, sec = os.environ.get("OPENVERSE_CLIENT_ID"), os.environ.get("OPENVERSE_CLIENT_SECRET")
     if not (cid and sec):
         return None
-    if _token is None:
+    t = baca(TOKEN)
+    if t.get("id") != cid or t.get("sampai", 0) < time.time() + 60:
         isi = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": cid, "client_secret": sec})
         try:
             with buka(f"{API}/auth_tokens/token/", isi.encode()) as r:
-                _token = json.load(r)["access_token"]
+                d = json.load(r)
         except urllib.error.HTTPError as e:
+            if e.code == 429:
+                sys.exit("Openverse membatasi permintaan token (HTTP 429). Tunggu semenit, lalu ulangi.")
             sys.exit(f"Akun Openverse ditolak (HTTP {e.code}). Periksa OPENVERSE_CLIENT_ID dan OPENVERSE_CLIENT_SECRET.")
-    return _token
+        except (urllib.error.URLError, TimeoutError) as e:
+            sys.exit(f"Openverse tidak bisa dihubungi: {e}")
+        t = {"id": cid, "token": d["access_token"], "sampai": time.time() + d.get("expires_in", 0)}
+        TOKEN.parent.mkdir(parents=True, exist_ok=True)
+        TOKEN.touch(mode=0o600)
+        simpan(TOKEN, t)
+    return t["token"]
 
 
 def api(path, **q):
