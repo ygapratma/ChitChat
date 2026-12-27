@@ -93,7 +93,7 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 - Suara harus jelas di speaker HP. `vo.py` membuat tiap baris utuh, mencoba beberapa kali, lalu memilih yang teks, logat, dan nadanya paling cocok.
 - Jangan memotong kalimat lalu menyambungnya, mengubah nada, atau mempercepat lebih dari 10%. Bila tidak muat, pendekkan naskah.
 - Periksa `vo/source.json`: `cocok` di bawah 0,85, `indonesia` di bawah 0,95, atau `selisih_nada` di atas 3 berarti baris itu diulang. Laporkan baris terburuk, bukan rata-rata.
-- Kirim contoh suara tiap karakter ke pemilik sebelum membuat seluruh dialog. Claude tidak bisa mendengar.
+- Kirim contoh suara tiap karakter ke pemilik sebelum membuat seluruh dialog. Claude tidak bisa mendengar; `earshot` hanya memberi ukuran, bukan pengganti telinga pemilik.
 - **Suara tiap karakter wajib dari aset**: sampel `orchestrator/characters/suara/suara-<karakter>-v1.mp3` dan `kunci-suara.json`. Satu karakter satu suara di semua episode.
 - Logat harus Indonesia, bukan Melayu. Pakai VoxCPM2 (`openbmb/VoxCPM2`, Apache 2.0, mendukung Indonesia) dengan sampel karakter sebagai acuan. Jangan memakai Chatterbox mode `ms`: logatnya terbukti Melayu.
 - Teks acuan harus persis isi rekaman sampel (transkripsikan dulu; `naskah-contoh-suara.txt` tidak selalu sama). Bila berbeda, muncul kata ngawur di awal kalimat. Tulis "gw" sebagai "gue".
@@ -102,6 +102,14 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 - Jangan memakai suara TTS generik, suara bawaan lain, atau meniru suara orang asli (termasuk klip meme).
 - Tiruan berstatus sementara sampai pemilik mendengar dan menyetujuinya.
 - Bila sampel tidak ada (sesi baru), minta ZIP seri; jangan mengganti dengan suara lain.
+
+## Bunyi dan stok (berlaku di semua episode)
+Tiga skill ini dipakai berurutan. Bila belum ada, jalankan `./studio/scripts/setup-suara.sh`.
+1. `openverse`: cari rekaman asli, ambience, foto, atau tekstur. Utamakan CC0; CC BY ditulis di keterangan unggahan.
+2. `earshot`: periksa tiap bunyi (`earshot describe`) dan campuran akhir (`earshot critique`), sebutkan angkanya. Bunyi yang tidak ada di stok dibuat dengan `earshot make`.
+3. `real-sfx`: tempatkan bunyi tepat di frame kejadian. Selalu `--voice-safe` karena ada dialog.
+- Hanya untuk bunyi, ambience, dan benda. Suara tokoh dan musik klimaks tetap mengikuti aturan di dokumen ini.
+- Benda dari stok tetap tunduk pada aturan latar dan karakter; foto orang asli tidak dipakai sebagai tokoh.
 
 ## Aset meme tren
 - Klip meme dari pemilik disimpan di `orchestrator/characters/tren/` (privat) dan dipasang lewat `clip` di `shots.json` (`file`, `at`, `crop`, `label`).

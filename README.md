@@ -6,7 +6,7 @@ Proyek Remotion 1080x1920, 30 fps, dengan safe zone gabungan untuk video pendek.
 ```bash
 cd studio
 npm ci
-./scripts/setup-skills.sh
+./scripts/setup-skills.sh   # termasuk setup-suara.sh
 ```
 
 ## Cek
@@ -19,6 +19,8 @@ npx remotion still src/index.tsx SafeZoneCheck out/safe-zone-check.png
 ## Isi
 - `studio/src/safe-zone.json`: margin safe zone (belum diverifikasi ke dokumen resmi platform).
 - `studio/scripts/setup-skills.sh`: skill Remotion dan Cinetic v3, commit dipin.
+- `studio/scripts/setup-suara.sh`: skill suara `real-sfx` dan `earshot`, commit dipin. Sekitar 3 GB, aman diulang.
+- `.claude/skills/openverse/`: library stok. Butuh akun gratis lewat `OPENVERSE_CLIENT_ID` dan `OPENVERSE_CLIENT_SECRET`.
 - `.claude/skills/gaya-kebanyakan-scroll/`: skill gaya editing dan alur episode.
 - `studio/src/motion.ts`: kamera halus dan titik potong shot.
 - `studio/public/private/`: tempat aset privat, diabaikan git.
