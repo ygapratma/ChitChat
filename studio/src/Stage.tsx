@@ -4,7 +4,7 @@ import { camera, easeInOut, type CameraMove } from "./motion";
 import { simulate, type Key, type State } from "./life";
 import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
-export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** ikut bergeser bersama `pan`: 1 = menempel pada latar, 2 = dua kali lebih dekat ke kamera */ depth?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean;
+export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** tetap kering walau adegannya basah */ dry?: boolean; /** ikut bergeser bersama `pan`: 1 = menempel pada latar, 2 = dua kali lebih dekat ke kamera */ depth?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean;
   /** tokoh menua: rupa berganti mulai `from`, dan kepala makin menunduk (`droop`) */ ages?: { from: number; look: string; droop?: number }[] };
 /** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
 export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number; /** ikut `pan`, lihat Actor */ depth?: number; blur?: number };
@@ -17,7 +17,7 @@ export type StageShot = {
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
   /** hujan di depan tokoh, 0..1 */ rain?: number; /** percikan hujan di tanah: atas, bawah (px) */ splash?: [number, number];
-  /** cahaya malam pada tokoh: warna bayangan (pengali 0..1), cahaya tepi dan arahnya; `wet` 0..1 = kuyup */ night?: Night; chat?: Chat;
+  /** cahaya malam pada tokoh: warna bayangan (pengali 0..1), cahaya tepi dan arahnya; `wet` 0..1 = kuyup */ night?: Night; /** tokoh tampak sebagai pantulan di air: riak mengeras di sekitar detik ini */ ripple?: number[]; chat?: Chat;
 };
 export type Night = { shade: [number, number, number]; rim: string; /** arah datang cahaya tepi */ from: [number, number]; wet?: number; /** pantulan di lantai basah, 0..1 */ mirror?: number };
 export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean; /** turunkan teks sekian px, supaya tangan tetap terlihat */ down?: number }[] };
@@ -80,6 +80,22 @@ const NightFilter = ({ id, night }: { id: string; night: Night }) => {
           {wet > 0 ? <feMergeNode in="basah" /> : null}
           <feMergeNode in="cahaya" />
         </feMerge>
+      </filter>
+    </svg>
+  );
+};
+
+/** pantulan di genangan: gambar bergelombang, paling kacau di sekitar `at` */
+const Ripple = ({ id, at }: { id: string; at: number[] }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const shake = 16 + 150 * Math.max(0, ...at.map((a) => Math.exp(-Math.abs(t - a) * 5)));
+  return (
+    <svg width="0" height="0" style={{ position: "absolute" }}>
+      <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.004 0.022" numOctaves={2} seed={7} result="ombak" />
+        <feOffset in="ombak" dy={(t * 38) % 500} result="alir" />
+        <feDisplacementMap in="SourceGraphic" in2="alir" scale={shake} xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </svg>
   );
@@ -264,16 +280,20 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
       </AbsoluteFill>
       <AbsoluteFill style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }}>
         {shot.night ? <NightFilter id={`malam-${Math.round(shot.start * 1000)}`} night={shot.night} /> : null}
+        {shot.night && shot.actors.some((a) => a.dry) ? <NightFilter id={`malam-${Math.round(shot.start * 1000)}-kering`} night={{ ...shot.night, wet: 0 }} /> : null}
         {shot.layers?.filter((l) => !l.front).map((l, i) => <LayerView key={i} layer={l} pan={props.pan} />)}
+        {shot.ripple ? <Ripple id={`riak-${Math.round(shot.start * 1000)}`} at={shot.ripple} /> : null}
+        <AbsoluteFill style={shot.ripple ? { filter: `url(#riak-${Math.round(shot.start * 1000)})`, opacity: 0.82 } : undefined}>
         {shot.actors.map((a) => {
-          if (!a.inside || !door) return <Performer key={a.name} actor={a} props={props} {...night} />;
+          if (!a.inside || !door) return <Performer key={a.name} actor={a} props={props} {...night} {...(a.dry && night.filter ? { filter: `${night.filter}-kering` } : {})} />;
           const [top, right, bottom] = [door.box[1], door.box[2], door.box[3]];
           return (
             <AbsoluteFill key={a.name} style={{ clipPath: `polygon(${door.edges[step]}px ${top}px, ${right}px ${top}px, ${right}px ${bottom}px, ${door.edges[step]}px ${bottom}px)` }}>
-              <Performer actor={a} props={props} {...night} />
+              <Performer actor={a} props={props} {...night} {...(a.dry && night.filter ? { filter: `${night.filter}-kering` } : {})} />
             </AbsoluteFill>
           );
         })}
+        </AbsoluteFill>
         {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} pan={props.pan} />)}
         {shot.splash ? <Splash area={shot.splash} amount={shot.rain ?? 1} /> : null}
         {shot.rain ? <Rain amount={shot.rain} /> : null}
