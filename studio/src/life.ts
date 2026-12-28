@@ -183,7 +183,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
     const jitter = (k: number) => (Math.abs(Math.sin(dart * 127.1 + k * 311.7) * 43758.5453) % 1) - 0.5;
     out.push({
       pose: {
-        x, hip: s.hip.y + wave(t, 0.4, 3) * 1.6 - sway * 7, lean: s.lean.y + wave(t, 0.45, 9) * 0.12 + speed * 0.012,
+        x, hip: s.hip.y + wave(t, 0.4, 3) * 1.6 - sway * 7, lean: s.lean.y + wave(t, 0.45, 9) * 0.12 + Math.max(-600, Math.min(600, speed)) * 0.012,
         chest: s.chest.y + wave(t, 0.4, 4) * 0.012, turn: s.turn.y + wave(t, 0.4, 1) * 0.018,
         tilt: s.tilt.y + wave(t, 0.4, 7) * 0.25 + sway * 1.1, nod: s.nod.y + stress.y * 0.16,
         shrug: s.shrug.y,
