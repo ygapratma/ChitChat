@@ -1010,7 +1010,143 @@ def insert_dering():
     camera((0.0, -0.17, 0.43), (0.004, -0.012, 0.0), 50, 6)
 
 
-SCENES = {f.__name__: f for f in (puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+# ---------- EP.04: ongkos pulang ----------
+def ricecooker(s=(0, 0, 0)):
+    putih = mat("badan", (0.86, 0.83, 0.77), 0.3, coat=0.8)
+    hitam = mat("hitam", (0.03, 0.03, 0.03), 0.4)
+    lathe([(0, 0.0), (0.085, 0.0), (0.1, 0.012), (0.11, 0.05), (0.112, 0.11), (0.108, 0.128)], putih, s, 0.002)
+    lathe([(0.112, 0.126), (0.114, 0.136), (0.098, 0.156), (0.055, 0.17), (0, 0.173)], mat("tutup", (0.93, 0.91, 0.87), 0.2, coat=1), s, 0.002)
+    lathe([(0.1125, 0.12), (0.1155, 0.124), (0.1155, 0.131), (0.1125, 0.135)], mat("lis", (0.72, 0.72, 0.74), 0.25, metal=1), s)
+    cyl((s[0], s[1], s[2] + 0.182), 0.016, 0.022, hitam, bevel=0.004)
+    box((s[0], s[1] - 0.109, s[2] + 0.062), (0.06, 0.012, 0.062), mat("panel", (0.6, 0.09, 0.05), 0.35, coat=0.5), bevel=0.006)
+    cyl((s[0], s[1] - 0.117, s[2] + 0.075), 0.007, 0.004, emit((1, 0.6, 0.1), 2.0), (math.pi / 2, 0, 0))
+    box((s[0], s[1] - 0.118, s[2] + 0.048), (0.03, 0.008, 0.01), hitam, bevel=0.003)
+    for d in (-1, 1):
+        box((s[0] + d * 0.119, s[1], s[2] + 0.092), (0.026, 0.05, 0.016), hitam, bevel=0.005)
+
+
+def lembar(image, loc, rot, w=0.145):
+    """Uang kertas karangan, bekas dilipat."""
+    o = textured(w, w * 0.44, image, loc, (0, 0, rot), rough=0.9)
+    for v in o.data.vertices:
+        v.co.z += 0.006 * abs(v.co.x) / (w / 2) + 0.0012 * math.sin(v.co.x * 90 + v.co.y * 60)
+    return o
+
+
+def koin(x, y, r=0.012, gold=True, z=0.002):
+    cyl((x, y, z), r, 0.0025, mat("koin", (0.75, 0.55, 0.2) if gold else (0.72, 0.72, 0.74), 0.3, metal=1), bevel=0.0006)
+
+
+def insert_ricecooker():
+    table()
+    ricecooker()
+    camera((0.03, -0.72, 0.36), (0.0, 0.0, 0.085), 50, 5, (0, -0.1, 0.09))
+
+
+def _hp(image):
+    table()
+    phone(image)
+    camera((0.0, -0.17, 0.43), (0.004, -0.018, 0.0), 50, 6)
+
+
+def insert_tiket():
+    _hp("tiket.png")
+
+
+def insert_iklan():
+    _hp("iklan.png")
+
+
+def insert_tawar():
+    _hp("tawar.png")
+
+
+def insert_tawar2():
+    _hp("tawar2.png")
+
+
+def insert_cod():
+    _hp("cod.png")
+
+
+def insert_amplop():
+    """Amplop Mama terbuka, uang kecil dilipat rapi."""
+    table()
+    lembar("u20.png", (-0.025, 0.09, 0.008), 1.45)
+    lembar("u10.png", (0.02, 0.095, 0.011), 1.62)
+    lembar("u5.png", (0.052, 0.085, 0.014), 1.4)
+    box((0, 0, 0.006), (0.23, 0.138, 0.01), mat("amplop", (0.82, 0.7, 0.45), 0.9), (0, 0, 0.04), 0.002)
+    textured(0.226, 0.135, "amplop.png", (0, 0, 0.0185), (0, 0, 0.04), rough=0.92, puff=0.002)
+    camera((0.0, -0.22, 0.52), (0.0, 0.02, 0.0), 44, 6)
+
+
+def insert_uang():
+    table()
+    for i, (im, x, y, r) in enumerate((("u2.png", -0.05, 0.12, 0.15), ("u5.png", 0.045, 0.1, -0.2), ("u10.png", -0.04, 0.045, -0.08), ("u20.png", 0.05, 0.03, 0.12), ("u5.png", -0.045, -0.02, 0.2), ("u2.png", 0.04, -0.045, -0.1), ("u10.png", -0.03, -0.09, 0.06), ("u20.png", 0.045, -0.115, 0.22))):
+        lembar(im, (x, y, 0.004 + i * 0.0035), r)
+    for i, (x, y) in enumerate(((-0.09, -0.15), (-0.06, -0.165), (-0.075, -0.14), (0.0, -0.17), (0.085, 0.16), (0.1, 0.145))):
+        koin(x, y, 0.0125 if i % 2 else 0.0145, i % 3 != 0, 0.003 + (i == 2) * 0.004)
+    camera((0.0, -0.16, 0.55), (0.0, -0.005, 0.0), 46, 6)
+
+
+def insert_mamabus():
+    """HP Tevin menyala di pangkuan, di bus malam."""
+    world((0.12, 0.17, 0.35), 0.5)
+    kain = textured(1.2, 1.6, "polos.png", (0, 0, -0.03), puff=0.03, rough=0.95)
+    kain.data.materials[0] = mat("celana", (0.035, 0.05, 0.09), 0.95, 0.35, 90, vary=0.15)
+    phone("mamabus.png", rot=0.05)
+    light((-0.6, 0.5, 0.9), (0, 0, 0), 5, 0.35, (1, 0.8, 0.55))
+    camera((0.0, -0.17, 0.43), (0.004, -0.012, 0.0), 50, 6)
+
+
+def pegang_ricecooker():
+    studio_light()
+    ricecooker((0, 0, -0.09))
+    camera((0, -0.95, 0.2), (0, 0, 0), 95)
+
+
+def pegang_amplop():
+    studio_light()
+    box((0, 0, 0), (0.2, 0.006, 0.115), mat("amplop", (0.82, 0.7, 0.45), 0.9, 0.1, 60), bevel=0.002)
+    textured(0.196, 0.112, "amplopdepan.png", (0, -0.0042, 0), (math.pi / 2, 0, 0), rough=0.92)
+    camera((0, -0.9, 0.03), (0, 0, 0), 120)
+
+
+def bus():
+    """Bus malam: kursi berderet, jendela dengan lampu jalan."""
+    world((0.08, 0.11, 0.24), 0.45)
+    badan = mat("dinding", (0.34, 0.33, 0.36), 0.6, 0.05, 20, vary=0.08)
+    box((0, 2.2, 1.9), (6, 0.1, 5.0), badan, bevel=0)
+    kaca = mat("kaca", (0.01, 0.015, 0.04), 0.12, coat=1)
+    box((0.0, 2.14, 1.98), (3.7, 0.04, 1.15), mat("karet", (0.02, 0.02, 0.02), 0.6), bevel=0.05)
+    box((0.0, 2.115, 1.98), (3.56, 0.03, 1.02), kaca, bevel=0.04)
+    rnd = [((i * 73 + 17) % 100 / 100, (i * 41 + 7) % 100 / 100, i % 4) for i in range(34)]
+    warna = ((1, 0.62, 0.22), (1, 0.82, 0.5), (0.6, 0.75, 1), (1, 0.28, 0.16))
+    for u, v, c in rnd:
+        r = 0.02 + 0.045 * ((u * 7) % 1)
+        cyl((-1.7 + 3.4 * u, 2.095, 1.55 + 0.72 * v * v + 0.05), r, 0.004, emit(warna[c], 1.6 + 2 * v), (math.pi / 2, 0, 0))
+    for x in (-0.6, 0.62):
+        box((x, 2.09, 1.98), (0.05, 0.05, 1.1), badan, bevel=0.01)
+    for x in (-1.72, 0.52, 1.72):
+        cloth((x, 2.02, 2.56), 0.3, 1.18, mat("tirai", (0.36, 0.09, 0.1), 0.95, 0.12, 50, vary=0.2), 4, 0.035)
+    box((0, 1.75, 2.78), (6, 0.8, 0.1), mat("rak", (0.5, 0.5, 0.53), 0.4), bevel=0.02)
+    for x in (-1.1, 1.1):
+        box((x, 1.6, 2.72), (0.5, 0.12, 0.02), emit((1, 0.86, 0.62), 2.2), bevel=0)
+    jok = mat("jok", (0.09, 0.16, 0.34), 0.95, 0.35, 70, vary=0.25)
+    for x in (-1.45, -0.02, 1.4):
+        box((x, 1.5, 1.05), (0.86, 0.26, 1.5), jok, bevel=0.1)
+        box((x, 1.4, 1.84), (0.62, 0.22, 0.34), jok, bevel=0.09)
+        box((x, 1.285, 1.85), (0.5, 0.012, 0.26), mat("sarung", (0.86, 0.84, 0.78), 0.95, 0.15, 40), bevel=0.005)
+        box((x, 0.95, 0.42), (0.86, 0.9, 0.28), jok, bevel=0.09)
+        for d in (-1, 1):
+            box((x + d * 0.47, 1.05, 0.78), (0.07, 0.7, 0.07), mat("lengan", (0.05, 0.05, 0.06), 0.5), bevel=0.02)
+    box((0, 0.3, -0.05), (6, 5, 0.1), mat("lantai", (0.12, 0.12, 0.13), 0.6), bevel=0)
+    light((-1.6, -2.4, 3.0), (0, 1.2, 1.3), 55, 1.4, (1, 0.8, 0.58))
+    light((2.4, -1.4, 2.2), (0, 1.4, 1.4), 22, 1.0, (0.5, 0.62, 1))
+    camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+SCENES = {f.__name__: f for f in (bus, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")
