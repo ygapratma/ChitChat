@@ -4,10 +4,10 @@ import { camera, easeInOut, type CameraMove } from "./motion";
 import { simulate, type Key, type State } from "./life";
 import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
-export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean;
+export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** ikut bergeser bersama `pan`: 1 = menempel pada latar, 2 = dua kali lebih dekat ke kamera */ depth?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean;
   /** tokoh menua: rupa berganti mulai `from`, dan kepala makin menunduk (`droop`) */ ages?: { from: number; look: string; droop?: number }[] };
 /** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
-export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number };
+export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number; /** ikut `pan`, lihat Actor */ depth?: number; blur?: number };
 /** Layar HP penuh. Pesan muncul pada `at`; `ticks` 1 = terkirim saja, 2 = diterima; `typing` = sedang diketik sampai `at`. */
 export type Chat = { name: string; day: string; items: { text: string; me: boolean; at: number; time: string; ticks?: 1 | 2; typing?: number; day?: string }[]; focus?: { at: number; seconds: number; zoom: number; origin: [number, number] } };
 export type StageShot = {
@@ -23,7 +23,7 @@ type Rgba = [number, number, number, number];
 /** Warna adegan mengikuti emosi. Berlaku mulai `at`, berubah selama `seconds` dari nada sebelumnya. */
 export type Grade = { at: number; seconds: number; sat: number; bright: number; top: Rgba; bottom: Rgba; /** cahaya: x, y, jari-jari */ glow: [number, number, number]; light: Rgba; /** tepi gelap 0..1 */ edge: number };
 export type StageProps = {
-  grades?: Grade[];
+  grades?: Grade[]; /** geser latar menyamping (px) untuk tiap frame; kamera mengikuti tokoh yang berjalan */ pan?: number[];
   duration: number; note: string; /** label di kiri, bila tokoh berdiri di tengah */ noteLeft?: boolean; titleTop?: number; /** meredup ke hitam mulai detik ini */ fadeFrom?: number; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
@@ -32,6 +32,8 @@ export type StageProps = {
 };
 
 const FONT = "'DejaVu Sans', 'Liberation Sans', sans-serif";
+
+const panAt = (pan: number[] | undefined, frame: number, depth = 0) => (pan?.length ? pan[Math.min(frame, pan.length - 1)] * depth : 0);
 
 const tracks = new Map<string, State[]>();
 /** Gerak dihitung sekali untuk seluruh video, jadi tetap menyambung saat kamera berpindah. */
@@ -60,7 +62,8 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const line = props.lines.find((l) => l.speaker === actor.name && t >= l.start - 0.07 && t < l.start + l.env.length / fps);
   const lips = line?.lips?.[Math.max(0, Math.min(line.lips.length - 1, Math.round((t - line.start) * fps) + 2))];
   const width = (actor.height * 600) / 1400;
-  const x = actor.x + (state.pose.x * width) / 600;
+  const x = actor.x + (state.pose.x * width) / 600 - panAt(props.pan, frame, actor.depth);
+  if (actor.depth && (x < -width || x > 1080 + width)) return null;
   // bayangan menempel pada telapak; tokoh kecil punya bayangan lebih sempit
   const sole = Math.max(look.leg.foot[0][1], look.leg.foot[1][1]);
   const shade = Math.min(1, (sole / 1300) ** 3);
@@ -77,19 +80,23 @@ const Plate = ({ file, zoom, at, blur }: { file: string; zoom: number; at: [numb
 );
 
 /** Kendaraan berangkat: pelan dulu, lalu melaju. */
-const LayerView = ({ layer }: { layer: Layer }) => {
+const LayerView = ({ layer, pan }: { layer: Layer; pan?: number[] }) => {
   const { fps } = useVideoConfig();
-  const t = useCurrentFrame() / fps;
-  const [x, y, width, height] = layer.box;
+  const frame = useCurrentFrame();
+  const t = frame / fps;
+  const [left, y, width, height] = layer.box;
+  const x = left - panAt(pan, frame, layer.depth);
   const s = layer.shift;
   const go = (at: number) => { const p = s ? Math.max(0, Math.min(1, (at - s.at) / s.seconds)) : 0; return s ? s.from + (s.to - s.from) * p ** (s.power ?? 1.6) : 0; };
   const speed = Math.abs(go(t) - go(t - 1 / fps));
   const blur = Math.min(40, speed * (layer.streak ?? 0));
+  // jauh di luar layar: jangan digambar
+  if (layer.depth && (x + go(t) + width < -200 || x + go(t) > 1280)) return null;
   const id = `lapis-${layer.file.replace(/[^a-z0-9]/gi, "")}`;
   return (
     <svg style={{ position: "absolute", inset: 0, overflow: "visible" }} width={1080} height={1920}>
-      <filter id={id} x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation={`${blur} 0`} /></filter>
-      <image href={staticFile(layer.file)} x={x + go(t)} y={y} width={width} height={height} preserveAspectRatio="none" filter={blur > 0.5 ? `url(#${id})` : undefined}
+      <filter id={id} x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation={`${Math.max(blur, layer.blur ?? 0)} ${layer.blur ?? 0}`} /></filter>
+      <image href={staticFile(layer.file)} x={x + go(t)} y={y} width={width} height={height} preserveAspectRatio="none" filter={blur > 0.5 || layer.blur ? `url(#${id})` : undefined}
         style={layer.clipTop === undefined ? undefined : { clipPath: `inset(${layer.clipTop}px 0 0 0)` }} />
     </svg>
   );
@@ -188,7 +195,7 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
         {shot.tint ? <AbsoluteFill style={{ background: shot.tint, mixBlendMode: "soft-light" }} /> : null}
       </AbsoluteFill>
       <AbsoluteFill style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }}>
-        {shot.layers?.filter((l) => !l.front).map((l, i) => <LayerView key={i} layer={l} />)}
+        {shot.layers?.filter((l) => !l.front).map((l, i) => <LayerView key={i} layer={l} pan={props.pan} />)}
         {shot.actors.map((a) => {
           if (!a.inside || !door) return <Performer key={a.name} actor={a} props={props} />;
           const [top, right, bottom] = [door.box[1], door.box[2], door.box[3]];
@@ -198,7 +205,7 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
             </AbsoluteFill>
           );
         })}
-        {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} />)}
+        {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} pan={props.pan} />)}
         {shot.rain ? <Rain amount={shot.rain} /> : null}
         {shot.steam?.map(([x, y], i) => <Steam key={i} x={x} y={y} />)}
       </AbsoluteFill>
