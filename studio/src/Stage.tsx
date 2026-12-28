@@ -89,7 +89,7 @@ const NightFilter = ({ id, night }: { id: string; night: Night }) => {
 const Ripple = ({ id, at }: { id: string; at: number[] }) => {
   const { fps } = useVideoConfig();
   const t = useCurrentFrame() / fps;
-  const shake = 16 + 150 * Math.max(0, ...at.map((a) => Math.exp(-Math.abs(t - a) * 5)));
+  const shake = 8 + 130 * Math.max(0, ...at.map((a) => Math.exp(-Math.abs(t - a) * 5)));
   return (
     <svg width="0" height="0" style={{ position: "absolute" }}>
       <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
