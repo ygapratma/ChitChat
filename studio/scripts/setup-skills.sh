@@ -19,4 +19,5 @@ for src in "$TMP/cinetic/skills/cinetic-studio" "$TMP"/remotion/skills/*; do
   rm -rf "$DEST/$(basename "$src")"
   cp -R "$src" "$DEST/"
 done
+"$ROOT/studio/scripts/setup-suara.sh"
 ls "$DEST"

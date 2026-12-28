@@ -55,7 +55,6 @@ Jangan pernah menjalankan `orch approve` atas nama pemilik tanpa persetujuan yan
 - Satu arah cahaya utama per lokasi, bayangan lembut, bayangan kontak di bawah kaki dan benda.
 - Suasana lewat grading seluruh frame: siang biru-teal cerah; malam navy; momen drama hangat oranye-merah.
 - Ganti palet hanya bila cerita pindah tempat, waktu, atau suasana.
-- Jangan menaruh teks "Animasi dibuat dengan AI" di gambar (permintaan pemilik).
 - Vinyet tipis boleh. Kedipan atau kilat layar penuh tidak dipakai.
 
 ## Gerak (harus halus)
@@ -94,7 +93,7 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 - Suara harus jelas di speaker HP. `vo.py` membuat tiap baris utuh, mencoba beberapa kali, lalu memilih yang teks, logat, dan nadanya paling cocok.
 - Jangan memotong kalimat lalu menyambungnya, mengubah nada, atau mempercepat lebih dari 10%. Bila tidak muat, pendekkan naskah.
 - Periksa `vo/source.json`: `cocok` di bawah 0,85, `indonesia` di bawah 0,95, atau `selisih_nada` di atas 3 berarti baris itu diulang. Laporkan baris terburuk, bukan rata-rata.
-- Kirim contoh suara tiap karakter ke pemilik sebelum membuat seluruh dialog. Claude tidak bisa mendengar.
+- Kirim contoh suara tiap karakter ke pemilik sebelum membuat seluruh dialog. Claude tidak bisa mendengar; `earshot` hanya memberi ukuran, bukan pengganti telinga pemilik.
 - **Suara tiap karakter wajib dari aset**: sampel `orchestrator/characters/suara/suara-<karakter>-v1.mp3` dan `kunci-suara.json`. Satu karakter satu suara di semua episode.
 - Logat harus Indonesia, bukan Melayu. Pakai VoxCPM2 (`openbmb/VoxCPM2`, Apache 2.0, mendukung Indonesia) dengan sampel karakter sebagai acuan. Jangan memakai Chatterbox mode `ms`: logatnya terbukti Melayu.
 - Teks acuan harus persis isi rekaman sampel (transkripsikan dulu; `naskah-contoh-suara.txt` tidak selalu sama). Bila berbeda, muncul kata ngawur di awal kalimat. Tulis "gw" sebagai "gue".
@@ -103,6 +102,14 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 - Jangan memakai suara TTS generik, suara bawaan lain, atau meniru suara orang asli (termasuk klip meme).
 - Tiruan berstatus sementara sampai pemilik mendengar dan menyetujuinya.
 - Bila sampel tidak ada (sesi baru), minta ZIP seri; jangan mengganti dengan suara lain.
+
+## Bunyi dan stok (berlaku di semua episode)
+Tiga skill ini dipakai berurutan. Bila belum ada, jalankan `./studio/scripts/setup-suara.sh`.
+1. `openverse`: cari rekaman asli, ambience, foto, atau tekstur. Utamakan CC0; CC BY ditulis di keterangan unggahan.
+2. `earshot`: periksa tiap bunyi (`earshot describe`) dan campuran akhir (`earshot critique`), sebutkan angkanya. Bunyi yang tidak ada di stok dibuat dengan `earshot make`.
+3. `real-sfx`: tempatkan bunyi tepat di frame kejadian. Selalu `--voice-safe` karena ada dialog.
+- Hanya untuk bunyi, ambience, dan benda. Suara tokoh dan musik klimaks tetap mengikuti aturan di dokumen ini.
+- Benda dari stok tetap tunduk pada aturan latar dan karakter; foto orang asli tidak dipakai sebagai tokoh.
 
 ## Aset meme tren
 - Klip meme dari pemilik disimpan di `orchestrator/characters/tren/` (privat) dan dipasang lewat `clip` di `shots.json` (`file`, `at`, `crop`, `label`).
@@ -149,8 +156,9 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 ## Tokoh harus mudah dibedakan
 - Dua tokoh dengan peran mirip wajib beda di siluet, bentuk wajah, rambut, warna baju, dan aksesori. Uji: kecilkan gambar sampai 100 px, tetap harus terbaca siapa.
 - Suara juga beda: selisih nada tengah minimal 3 semitone, dan warna suaranya berbeda. Ukur, jangan mengira-ngira.
-- Panggilan tidak boleh membingungkan: ibunya Gion selalu "Mamak"; "Bu" hanya untuk Bu Lastri.
-- Arahan nada tiap baris ada di `arah.json` episode; intonasi mengikuti maksud kalimat.
+- Jangan mengubah nada atau tempo contoh suara secara digital (`rubberband`, pitch shift): semua hasil tiruannya jadi seperti robot. Kalau dua suara mirip, ganti contohnya. Mama memakai suara asli dari aset pemilik.
+- Panggilan tidak boleh membingungkan: tokoh utama bernama Tevin (dulu Gion; nama berkas lama masih memakai "gion"), temannya Dimas (dulu Tevin), ibunya selalu "Mama"; "Bu" hanya untuk Bu Lastri.
+- Arahan nada tiap baris ada di `arah.json` episode; intonasi mengikuti maksud kalimat. `vo.py` memilih rekaman yang jelas sekaligus paling hidup nadanya; jangan memilih dari kejelasan saja. Contoh suara harus bernada wajar untuk umur tokoh; cempreng berasal dari warna sengau, bukan dari nada setinggi anak kecil (di atas 330 Hz terdengar dobel).
 
 ## Aksi harus terlihat dan terdengar
 - Kejadian di naskah (mengetuk, membuka pintu, menutup telepon) diperagakan dan diberi bunyi tepat di saat kena, bukan hanya disebut.
@@ -161,3 +169,27 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Tiap episode punya masalah sendiri yang selesai, dan satu pertanyaan besar yang tetap terbuka.
 - Penutup menggantung 8-14 detik: informasi baru, reaksi, lalu kartu "BERSAMBUNG" dan judul berikutnya. Gantungan harus dijawab di episode berikutnya.
 - Kejadian, benda, dan janji episode lalu tetap berlaku.
+
+## Sampul unggahan
+- Komposisi `Cover` (1080x1920), data per episode di `sampul.py` milik episode (privat).
+- Dua wajah besar dengan ekspresi berlawanan, judul dua kata berwarna kuning, satu kalimat pancingan, nama seri, dan nomor episode. Susunan ini tetap untuk semua episode supaya profil terlihat rapi.
+- Semua yang penting ada di y 300-1650 agar utuh saat dipotong 3:4. Uji pada lebar 200 px. Jangan membocorkan akhir cerita.
+
+## Beri waktu mencerna
+- Insert yang berisi tulisan penting untuk cerita (kartu, chat, surat) ditahan 3,5 detik atau lebih tanpa dialog, supaya penonton sempat membaca dan mencernanya.
+
+## Pemeriksaan sebelum render (wajib, arahan pemilik)
+Tujuannya render penuh cukup sekali. Pemeriksanya agen `pemeriksa-mutu` (`.claude/agents/`), bukan pembuat adegannya.
+1. Setelah VO jadi: `cek_suara.py`, lalu pemeriksa menilai intonasi, tanda baca, dan mutu suara. Ulang hanya kalimat yang gagal.
+2. Setelah adegan disusun: buat potongan gambar tiap shot (`node studio/scripts/potongan.mjs`, sekitar 20 detik), lalu pemeriksa menilai konsistensi karakter, ekspresi, dan teks layar.
+3. Render penuh hanya bila keduanya LOLOS. Laporkan ke pemilik apa yang tidak bisa dinilai tanpa telinga.
+
+## Keputusan pemilik dari EP.01
+- Tidak ada teks "Animasi dibuat dengan AI" di dalam video. Label AI dipasang lewat pengaturan platform saat unggah.
+- Koma bukan jeda. Suara Mama lembut dan mengalir: pakai `"lembut": true` di `arah.json`, dan jangan menulis "..." di tengah kalimatnya.
+- Benda rahasia (kartu, obat, surat) boleh meredup dari tepi (`dim` pada shot), dengan tulisan pentingnya tetap terbaca.
+- Ibu Tevin dipanggil **Mama** ("Mamamu" oleh Bu Lastri), bukan "Mamak".
+- Tevin bersuara culun: polos, pemalu, ragu-ragu, tidak tegas.
+- Teks layar: tampil minimal 0,45 detik + 1 detik per 15 huruf, paling sedikit 1,3 detik. Frasa pendek digabung, bukan dikedipkan satu per satu.
+- Suara dikunci per tokoh. Satu tokoh direkam sekaligus lalu dipotong (`orchestrator/scripts/potong_suara.py`), tanpa efek tempo. Pemilik mendengar dan menyetujui satu tokoh, berkasnya tidak disentuh lagi, baru lanjut ke tokoh berikutnya. Render penuh hanya setelah semua terkunci.
+- Pakai ejaan lisan: "pengen", bukan "pengin". Sambung kalimat pendek supaya mengalir, jangan titik di setiap frasa.
