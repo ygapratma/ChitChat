@@ -1049,6 +1049,10 @@ def _hp(image):
     camera((0.0, -0.17, 0.43), (0.004, -0.018, 0.0), 50, 6)
 
 
+def insert_darto():
+    _hp("darto.png")
+
+
 def insert_tiket():
     _hp("tiket.png")
 
@@ -1077,7 +1081,7 @@ def insert_amplop():
     lembar("u50.png", (0.052, 0.085, 0.011), 1.4)
     box((0, 0, 0.0105), (0.23, 0.138, 0.02), mat("amplop", (0.82, 0.7, 0.45), 0.9), (0, 0, 0.04), 0.002)
     textured(0.226, 0.135, "amplop.png", (0, 0, 0.0215), (0, 0, 0.04), rough=0.92, puff=0.002)
-    camera((0.0, -0.22, 0.52), (0.0, 0.02, 0.0), 44, 6)
+    camera((0.0, -0.25, 0.6), (0.0, 0.02, 0.0), 44, 6)
 
 
 def insert_uang():
@@ -1145,7 +1149,7 @@ def bus():
     camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
 
 
-SCENES = {f.__name__: f for f in (bus, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+SCENES = {f.__name__: f for f in (bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")
