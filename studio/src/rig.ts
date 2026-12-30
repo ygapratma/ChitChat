@@ -13,6 +13,7 @@ export const MOODS: Record<string, Partial<Face>> = {
   lembut: { open: 0.58, browY: -7, browTilt: 0.4, smile: 0.42 },
   tertawa: { open: 0.08, browY: -14, smile: 1, mouth: 0.55, blush: 0.4 },
   kaget: { open: 1.15, browY: -30, smile: -0.2, mouth: 0.75 },
+  /** kaget yang ditahan: mata lebar, mulut kecil */ tersentak: { open: 1.2, browY: -24, browTilt: 0.35, smile: -0.4, mouth: 0.16 },
   panik: { open: 1.05, browY: -20, browTilt: 0.8, smile: -0.7, mouth: 0.3, sweat: 1 },
   bohong: { open: 0.75, browY: -14, browTilt: 0.55, smile: 0.55, lookX: 0.9, lookY: -0.3, sweat: 1 },
   bingung: { open: 0.7, browY: -10, browTilt: 0.35, smile: -0.45, lookX: -0.4, lookY: -0.4 },

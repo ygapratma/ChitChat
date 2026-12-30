@@ -6,7 +6,7 @@ import { HANDS } from "./life";
 import { Hand, Puppet, type Lips, type Look, type Prop } from "./Puppet";
 import { placeAt, shut, stride, wave, type ItemKey } from "./pov";
 
-export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean };
+export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** tanpa bayangan di tanah */ noShadow?: boolean };
 /** Benda lepas di layar 1080x1920: gambar SVG (html, titik asal 0,0) atau berkas gambar (di tengah titik asal). */
 export type Item = { html?: string; file?: string; w?: number; h?: number; keys: ItemKey[]; /** di belakang tokoh */ back?: boolean };
 export type StageShot = {
@@ -61,7 +61,7 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const x = actor.x + (state.pose.x * width) / 600;
   return (
     <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
-      <div style={{ position: "absolute", left: "4%", top: "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
+      {actor.noShadow ? null : <div style={{ position: "absolute", left: "4%", top: "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />}
       <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} />
     </div>
   );
