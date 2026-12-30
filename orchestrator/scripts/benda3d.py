@@ -1217,7 +1217,7 @@ def jemuran(x, y, z, w, h, color, sleeves=True):
         box((x + d * w, y - 0.01, z + 0.012), (0.015, 0.02, 0.05), mat("jepit", (0.85, 0.3, 0.15), 0.5), bevel=0.003)
 
 
-def _kampung(lens, target, blur=0.0, focus=None, shift=0.0, loc=(0, -2.3, 1.15), depan=True):
+def _kampung(lens, target, blur=0.0, focus=None, shift=0.0, loc=(0, -2.3, 1.15), depan=True, renteng=True):
     """Jalan kampung pagi hari, dilihat dari bangku warung."""
     world((0.42, 0.66, 0.98), 0.75)
     tanah = mat("tanah", (0.36, 0.30, 0.23), 0.95, 0.5, 14, vary=0.3)
@@ -1275,7 +1275,7 @@ def _kampung(lens, target, blur=0.0, focus=None, shift=0.0, loc=(0, -2.3, 1.15),
         for i in range(12):
             cloth((-1.1 + i * 0.2, -1.2, 1.99), 0.2, 0.215 + 0.03 * (i % 2), mat("terpal", ((0.75, 0.13, 0.1), (0.92, 0.9, 0.84))[i % 2], 0.8, 0.1, 40), 0.5, 0.008)
         warna = ((0.85, 0.2, 0.1), (0.95, 0.7, 0.1), (0.15, 0.5, 0.3), (0.2, 0.35, 0.7))
-        for k, x in enumerate((-0.47, -0.39)):
+        for k, x in enumerate((-0.47, -0.39) if renteng else ()):
             for i in range(4):
                 box((x, -1.15 + 0.01 * k, 1.72 - i * 0.085), (0.066, 0.012, 0.08), mat("renceng", warna[k * 2], 0.25, 0.3, 25, vary=0.2, coat=0.5), (0.05, 0, 0.06 * (i % 2)), bevel=0.005)
     sun((math.radians(48), math.radians(-12), math.radians(-38)), 4.2, (1, 0.86, 0.66))
@@ -1333,7 +1333,7 @@ def _warung(waktu, loc, target, lens, blur=0.0, focus=None, isi=0, shift=0.0, la
         world((0.42, 0.66, 0.98), 0.8)
     basah = 0.12 if malam else 0.92
     box((0, -1.0, -0.06), (18, 2.4, 0.1), mat("tanah", (0.36, 0.30, 0.23) if not malam else (0.16, 0.13, 0.1), 0.35 if malam else 0.95, 0.5, 14, vary=0.3), bevel=0)
-    box((0, -4.6, -0.07), (18, 4.8, 0.1), mat("aspal", (0.12, 0.12, 0.125) if not malam else (0.04, 0.045, 0.05), basah, 0.25 if malam else 0.7, 9 if malam else 60, vary=0.35), bevel=0)
+    box((0, -4.6, -0.06), (18, 4.8, 0.1), mat("aspal", (0.12, 0.12, 0.125) if not malam else (0.04, 0.045, 0.05), basah, 0.25 if malam else 0.7, 9 if malam else 60, vary=0.35), bevel=0)
     semen = mat("semen", (0.45, 0.43, 0.39), 0.4 if malam else 0.85, 0.25, 12, vary=0.22)
     box((0, 1.35, 0.0), (4.4, 2.9, 0.12), semen, bevel=0.02)
     papan = [mat(f"papan{i}", c, 0.7, 0.3, 7, vary=0.35, stretch=(9, 9, 1)) for i, c in enumerate(((0.55, 0.36, 0.19), (0.5, 0.32, 0.17), (0.6, 0.4, 0.22)))]
@@ -1479,11 +1479,15 @@ def malam_dekat():
 
 
 def insert_titipan():
-    _warung("malam", (0.0, -0.3, 0.96), (0.01, 0.44, 0.5), 36, 2.2, (0, 0.42, 0.52), 2)
+    _warung("malam", (-0.06, -0.36, 1.0), (-0.05, 0.44, 0.5), 34, 2.2, (0, 0.42, 0.52), 2)
 
 
 def kampung_kiri():
-    _kampung(26, (-1.15, 4, 1.05), 0, None, -0.05)
+    _kampung(26, (-1.15, 4, 1.05), 0, None, -0.05, renteng=False)
+    for x, y, r in ((-4.9, 7.4, 1.5), (-6.6, 6.6, 1.7), (-4.2, 9.0, 1.8)):
+        rimbun((x, y, 1.7), r, (0.12, 0.29, 0.07), int(r * 10))
+    for i in range(26):
+        cyl((-3.15 - i * 0.13, 4.9, 0.55 + 0.03 * math.sin(i * 1.9)), 0.04, 1.15, mat("bambu kiri", (0.55, 0.42, 0.2), 0.6, 0.2, 20, vary=0.35))
 
 
 def trotoar():

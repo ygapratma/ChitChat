@@ -18,7 +18,7 @@ export type StageShot = {
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
   /** tampilan panggilan video di HP: jempol menutup kamera, atau kamera mati. since = detik mulai panggilan */ call?: { kind: "gambar" | "jempol" | "hitam"; since: number; skin?: string; /** jempol mendekati tombol tutup: mulai, berhenti */ thumb?: [number, number] };
-  /** lewat mata tokoh: rambut di tepi pandangan, pangkuan, tangan yang melambai (naik, turun lagi) */ pov?: { hair?: boolean; lap?: boolean; hand?: [number, number] };
+  /** lewat mata tokoh: rambut di tepi pandangan, pangkuan, tangan yang melambai (naik, turun lagi) */ pov?: { hair?: boolean; lap?: boolean; hand?: [number, number]; /** tangan menerima, bukan melambai */ take?: boolean };
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
 };
 export type StageLine = { speaker: string; /** kosong = mulut bergerak tanpa suara */ vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[]; /** suara hati: teks miring */ inner?: boolean };
@@ -140,7 +140,7 @@ const Eyes = ({ shot, props, t, x, y }: { shot: StageShot; props: StageProps; t:
     <svg viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
       {pov.lap ? <g transform={`translate(${x * 0.6} ${y * 0.6})`} {...html(eyes.lap)} /> : null}
       {pov.hand && raise > 0 ? (
-        <g transform={`translate(${840 + (1 - raise) * 120} ${1420 + (1 - raise) * 900}) rotate(${-98 + wave(t, pov.hand)}) scale(3.1)`} style={{ filter: "drop-shadow(-5px 7px 5px #0005)" }}>
+        <g transform={`translate(${840 + (1 - raise) * 120} ${1420 + (1 - raise) * 900}) rotate(${pov.take ? -122 : -98 + wave(t, pov.hand)}) scale(3.1)`} style={{ filter: "drop-shadow(-5px 7px 5px #0005)" }}>
           <rect x="-100" y="-19" width="104" height="38" fill={look.skinDark} /><rect x="-100" y="-17" width="110" height="34" fill={look.skin} />
           <Hand look={look} shape={HANDS.buka} flip={1} />
           <g {...html(eyes.sleeve)} />

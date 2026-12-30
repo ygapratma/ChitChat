@@ -10,6 +10,7 @@ const base: Face = { open: 0.5, browY: 0, browTilt: 0, smile: -0.1, lookX: 0, lo
 export const MOODS: Record<string, Partial<Face>> = {
   datar: {},
   senang: { open: 0.62, browY: -8, smile: 0.9 },
+  lembut: { open: 0.58, browY: -7, browTilt: 0.4, smile: 0.42 },
   tertawa: { open: 0.08, browY: -14, smile: 1, mouth: 0.55, blush: 0.4 },
   kaget: { open: 1.15, browY: -30, smile: -0.2, mouth: 0.75 },
   panik: { open: 1.05, browY: -20, browTilt: 0.8, smile: -0.7, mouth: 0.3, sweat: 1 },
