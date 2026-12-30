@@ -9,12 +9,13 @@ export type CoverProps = {
   /** dari belakang ke depan */
   actors: { name: string; x: number; top: number; height: number; key: Omit<Key, "t">; lips?: Lips; props?: Prop[] }[];
   series: string; badge: string; title: string[]; hook: string; note: string;
+  /** SVG 1080x1920 di depan tokoh, misalnya rambut di tepi pandangan */ front?: string; /** ukuran huruf judul */ titleSize?: number;
 };
 
 const HEAD = "'Lilita One', 'DejaVu Sans', sans-serif";
 
 /** Sampul 1080x1920. Wajah dan judul berada di y 420-1500 supaya utuh saat profil memotongnya jadi 3:4 atau 1:1. */
-export const Cover = ({ plate, zoom, at, blur, tint, looks, actors, series, badge, title, hook, note }: CoverProps) => (
+export const Cover = ({ plate, zoom, at, blur, tint, looks, actors, series, badge, title, hook, note, front, titleSize = 206 }: CoverProps) => (
   <AbsoluteFill style={{ overflow: "hidden", background: "#1b1714" }}>
     <Img src={staticFile(plate)} style={{ position: "absolute", left: -54, top: -96, width: 1188, height: 2112, transform: `scale(${zoom})`, transformOrigin: `${at[0]}px ${at[1]}px`, filter: `blur(${blur}px)` }} />
     <AbsoluteFill style={{ background: tint, mixBlendMode: "multiply" }} />
@@ -27,12 +28,13 @@ export const Cover = ({ plate, zoom, at, blur, tint, looks, actors, series, badg
         </div>
       );
     })}
+    {front ? <svg viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0 }} dangerouslySetInnerHTML={{ __html: front }} /> : null}
     <AbsoluteFill style={{ background: "linear-gradient(to bottom, transparent 50%, rgba(22,10,16,.9) 74%, rgba(22,10,16,.97))" }} />
     <div style={{ position: "absolute", left: 60, right: 60, top: 300, display: "flex", justifyContent: "space-between", alignItems: "center", font: `400 46px/1 ${HEAD}` }}>
       <span style={{ background: "#fff", color: "#1b1220", borderRadius: 18, padding: "16px 26px" }}>{series}</span>
-      <span style={{ background: "#e5322d", color: "#fff", borderRadius: 18, padding: "16px 26px" }}>{badge}</span>
+      {badge ? <span style={{ background: "#e5322d", color: "#fff", borderRadius: 18, padding: "16px 26px" }}>{badge}</span> : null}
     </div>
-    <div style={{ position: "absolute", left: 40, right: 40, top: 1072, textAlign: "center", font: `400 206px/.93 ${HEAD}`, color: "#ffd84d", WebkitTextStroke: "26px #1b1220", paintOrder: "stroke fill" }}>
+    <div style={{ position: "absolute", left: 40, right: 40, top: 1072, textAlign: "center", font: `400 ${titleSize}px/.93 ${HEAD}`, color: "#ffd84d", WebkitTextStroke: "26px #1b1220", paintOrder: "stroke fill" }}>
       {title.map((x) => <div key={x}>{x}</div>)}
     </div>
     <div style={{ position: "absolute", left: 40, right: 40, top: 1478, textAlign: "center", font: `400 58px/1.15 ${HEAD}`, color: "#fff" }}>{hook}</div>
