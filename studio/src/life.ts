@@ -9,7 +9,7 @@ export type Pose = {
   hip: number; lean: number; chest: number; turn: number; tilt: number; nod: number; shrug: number;
   left: Point; right: Point; wristL: number; wristR: number;
 };
-export type Key = Partial<Pose> & { t: number; mood?: string; look?: Point; walk?: number; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; knockL?: number; handL?: string; handR?: string };
+export type Key = Partial<Pose> & { t: number; mood?: string; look?: Point; walk?: number; /** berlari, bukan berjalan: langkah lebar dan kaki terangkat tinggi */ run?: boolean; /** jumlah gedoran tangan kanan mulai t, tiap 0,2 detik */ knock?: number; knockL?: number; handL?: string; handR?: string };
 
 /** jari 1-4 (0 lurus..1 mengepal), renggang, sudut jempol */
 export const HANDS: Record<string, number[]> = {
@@ -57,6 +57,8 @@ const FACE_KEYS = ["open", "browY", "browTilt", "smile", "lookX", "lookY", "mout
 const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 const SUB = 8;
 const STRIDE = 92;
+/** jarak per langkah, ayunan kaki, tinggi angkat, pantulan badan */
+const GAIT = { walk: { step: STRIDE, reach: STRIDE, lift: 46, bob: 9 }, run: { step: 185, reach: 138, lift: 135, bob: 30 } };
 
 /** `voice(t)` 0..1: keras suara tokoh ini, untuk anggukan dan tekanan kata. */
 export function simulate(keys: Key[], seconds: number, fps: number, seed: number, voice: (t: number) => number): State[] {
@@ -127,6 +129,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
     return 0;
   };
 
+  const gait = sorted.some((k) => k.run) ? GAIT.run : GAIT.walk;
   const out: State[] = [];
   const dt = 1 / fps / SUB;
   let headBefore = s.turn.y * 20 + s.tilt.y * 5;
@@ -153,9 +156,9 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
     const x = walkAt(t);
     const amount = Math.max(0, pace.y);
     const foot = (offset: number): Point => {
-      const p = (((x / (STRIDE * 2) + offset) % 1) + 1) % 1;
+      const p = (((x / (gait.step * 2) + offset) % 1) + 1) % 1;
       const dir = p < 0.5 ? 0.5 - p * 2 : p * 2 - 1.5;
-      return [dir * STRIDE * amount, p < 0.5 ? 0 : -Math.sin((p - 0.5) * 2 * Math.PI) * 46 * amount];
+      return [dir * gait.reach * amount, p < 0.5 ? 0 : -Math.sin((p - 0.5) * 2 * Math.PI) * gait.lift * amount];
     };
     const values = faces.map((f) => f.y);
     const feel = Object.fromEntries(FACE_KEYS.map((key, i) => [key, values[i]])) as Face;
@@ -181,7 +184,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
       },
       handL: left.map((f) => f.y), handR: right.map((f) => f.y),
       hair: Math.max(-5, Math.min(5, hair.y)), bag: Math.max(-14, Math.min(14, bag.y)), hem: Math.max(-7, Math.min(7, hem.y)),
-      feet: [foot(0), foot(0.5)], bob: Math.abs(Math.sin((x / (STRIDE * 2)) * 2 * Math.PI)) * 9 * amount,
+      feet: [foot(0), foot(0.5)], bob: Math.abs(Math.sin((x / (gait.step * 2)) * 2 * Math.PI)) * gait.bob * amount,
       stretch: 1 - s.nod.v * 0.002,
     });
   }

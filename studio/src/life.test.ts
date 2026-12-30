@@ -34,6 +34,13 @@ test("berjalan: kaki bergantian terangkat, lalu berhenti di lantai", () => {
   assert.ok(Math.abs(s.at(-1)!.feet[0][1]) < 2 && s.at(-1)!.pose.x === 400);
 });
 
+test("berlari: langkah lebih lebar dan kaki lebih tinggi daripada berjalan", () => {
+  const high = (s: ReturnType<typeof run>) => Math.min(...s.map((f) => f.feet[0][1]));
+  const walk = run([{ t: 0.2, x: 1800, walk: 2 }]);
+  const jog = run([{ t: 0.2, x: 1800, walk: 2, run: true }]);
+  assert.ok(high(jog) < high(walk) * 2 && Math.abs(jog.at(-1)!.feet[0][1]) < 2);
+});
+
 test("tidak ada nilai rusak dan bentuk tangan lengkap", () => {
   assert.ok(Object.values(HANDS).every((h) => h.length === 6));
   assert.ok(!JSON.stringify(run([{ t: 0, mood: "panik" }, { t: 0.1, mood: "haru", turn: -1, nod: 1 }])).includes("null"));
