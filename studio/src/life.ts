@@ -53,7 +53,7 @@ export type State = {
   /** susulan (derajat) */ hair: number; bag: number; hem: number;
   /** kaki relatif terhadap badan */ feet: [Point, Point]; bob: number; stretch: number;
 };
-const FACE_KEYS = ["open", "browY", "browTilt", "smile", "lookX", "lookY", "mouth", "sweat", "tears", "blush"] as const;
+const FACE_KEYS = ["open", "browY", "browTilt", "smile", "lookX", "lookY", "mouth", "sweat", "tears", "blush", "cross", "tongue"] as const;
 const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 const SUB = 8;
 const STRIDE = 92;
@@ -180,7 +180,7 @@ export function simulate(keys: Key[], seconds: number, fps: number, seed: number
         ...feel, open: Math.max(0, feel.open) * blink(t, seed) * Math.min(1, 0.12 + shift / 0.09),
         lookX: feel.lookX + jitter(1) * 0.07, lookY: feel.lookY + jitter(2) * 0.04, browY: feel.browY - stress.y * 5,
         sweat: Math.min(1, Math.max(0, feel.sweat)), tears: Math.min(1, Math.max(0, feel.tears)), blush: Math.min(1, Math.max(0, feel.blush)),
-        mouth: Math.max(0, feel.mouth),
+        mouth: Math.max(0, feel.mouth), cross: feel.cross, tongue: Math.max(0, feel.tongue),
       },
       handL: left.map((f) => f.y), handR: right.map((f) => f.y),
       hair: Math.max(-5, Math.min(5, hair.y)), bag: Math.max(-14, Math.min(14, bag.y)), hem: Math.max(-7, Math.min(7, hem.y)),

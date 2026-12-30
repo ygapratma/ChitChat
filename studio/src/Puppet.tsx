@@ -153,7 +153,7 @@ const Eye = ({ look, c, face, side, squeeze }: { look: Look; c: Point; face: Fac
       <ellipse rx={rx + 5} ry={RY + 6} fill={look.lidColor} />
       <g clipPath={`url(#${id})`}>
         <rect x={-rx} y={Math.max(-RY, lid - 12)} width={rx * 2} height={RY * 2} fill="#f7ecdf" />
-        <g transform={`translate(${face.lookX * rx * 0.44} ${face.lookY * RY * 0.35 + (open < 0.8 ? RY * 0.14 : 0)})`}>
+        <g transform={`translate(${face.lookX * rx * 0.44 - side * face.cross * rx * 0.46} ${face.lookY * RY * 0.35 + (open < 0.8 ? RY * 0.14 : 0)})`}>
           <circle r={iris} fill={look.iris} /><circle r={iris * 0.55} fill="#150c08" />
           <circle cx={iris * 0.35} cy={-iris * 0.35} r={iris * 0.23} fill="#fff" opacity="0.9" />
           {face.tears > 0 ? <circle cx={-iris * 0.4} cy={iris * 0.4} r={iris * 0.3} fill="#fff" opacity={0.7 * face.tears} /> : null}
@@ -189,6 +189,10 @@ const Mouth = ({ look, face, lips, center, squeeze }: { look: Look; face: Face; 
         <ellipse cx={x} cy={y + h + 7} rx={w * 0.74} ry={h * 0.46} fill="#cf5f52" />
         <rect x={x - w * 0.85} y={y - 34} width={w * 1.7} height={(30 + Math.min(9, h * 0.22)) * teeth + 6} rx="6" fill="#fff6ea" opacity={teeth > 0.15 ? 1 : 0} />
       </g>
+      {face.tongue > 0.05 ? (() => {
+        const [tw, top, end] = [w * 0.5, y + h * 0.45, y + h * 0.45 + 84 * face.tongue];
+        return <g><path d={`M${x - tw} ${top} C${x - tw * 1.15} ${end - 22} ${x - tw * 0.8} ${end} ${x} ${end} C${x + tw * 0.8} ${end} ${x + tw * 1.15} ${end - 22} ${x + tw} ${top} Z`} fill="#e0705f" stroke="#a8453a" strokeWidth="4" /><path d={`M${x} ${top + 6} V${end - 24}`} stroke="#a8453a" strokeWidth="4" strokeLinecap="round" opacity="0.6" /></g>;
+      })() : null}
     </g>
   );
 };
