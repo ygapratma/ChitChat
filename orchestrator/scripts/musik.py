@@ -164,6 +164,20 @@ for m in (48, 55, 64):
     put(strings(m, 1.4, 0.2, 1.6, 1600), cue["reda"], 0.6, 0, 0.7)
     put(piano(m, 3, 0.8), cue["reda"], 0.7, 0, 0.6)
 
+def lembut(start, stop, gain=1.0):
+    """piano hangat di bawah obrolan yang jujur"""
+    t, i = start, 0
+    while t < stop - 0.6:
+        c = ((48, 60, 64, 67), (41, 60, 65, 69), (45, 60, 64, 69), (43, 59, 62, 67))[i % 4]
+        for k, m in enumerate((c[0], c[1], c[3], c[2])):
+            if t + k * 0.6 < stop - 0.3:
+                put(piano(m, 2.2, 0.8), t + k * 0.6, 0.55 * gain, -0.2 + 0.12 * k, 0.6)
+        for m in c[1:]:
+            put(strings(m, min(2.4, stop - t), 0.9, 0.4, 1200), t, 0.3 * gain, 0.25, 0.6)
+        t += 2.4
+        i += 1
+
+
 # 6. Penutup: jenaka lagi, sekali kena di "belum", lalu akor hangat
 if "kena" in cue:
     playful(cue["jenaka"], cue["kena"] - 0.5, 0.8)
@@ -186,6 +200,13 @@ if "rahasia" in cue:
     for k, m in enumerate((41, 53, 60, 64, 71)):
         put(strings(m, 1.5, 0.12, 0.6, 2400), cue["kartu"], 0.75, -0.2 + 0.1 * k, 0.7)
         put(piano(m + 12, 1.6, 0.5), cue["kartu"] + 0.06 * k, 0.7, -0.2 + 0.1 * k, 0.7)
+elif "hangat" in cue:
+    # episode tamat: piano hangat, jenaka terakhir, lalu akor yang selesai
+    lembut(cue["reda"] + 1.6, cue["jenaka"] - 0.2)
+    lembut(cue["hangat"], cue["kartu"], 1.5)
+    for k, m in enumerate((48, 55, 60, 64, 72, 76)):
+        put(strings(m, cue["durasi"] - cue["kartu"] - 0.5, 0.1, 0.7, 2400), cue["kartu"], 0.6, -0.2 + 0.08 * k, 0.7)
+        put(piano(m, 2.6, 0.4), cue["kartu"] + 0.07 * k, 0.8, -0.2 + 0.08 * k, 0.6)
 else:
     playful(cue["kena"] + 0.9, cue["durasi"] - 1.6, 0.9)
     for k, m in enumerate((48, 55, 64, 72, 76)):

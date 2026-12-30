@@ -244,11 +244,12 @@ def emit(color, strength):
     return m
 
 
-def teras(angle=0.0):
-    """Teras kos sore: pintu kayu yang bisa dibuka (angle derajat), jendela terali, jemuran, sandal, galon."""
+def teras(angle=0.0, rumah=False):
+    """Teras kos sore: pintu kayu yang bisa dibuka (angle derajat), jendela terali, jemuran, sandal, galon.
+    rumah=True: teras rumah Mama, pagi, tembok krem, pintu biru, banyak pot, tanpa jemuran."""
     world((0.55, 0.68, 0.9), 0.55)
-    tiles(4.8, 4.0, 0.4, mat("keramik", (0.52, 0.42, 0.34), 0.28, 0.05, 12, vary=0.22), mat("nat", (0.2, 0.17, 0.15), 0.9), y0=0.2)
-    wall = mat("tembok", (0.38, 0.55, 0.47), 0.88, 0.18, 9, vary=0.2)
+    tiles(4.8, 4.0, 0.4, mat("keramik", (0.42, 0.2, 0.13) if rumah else (0.52, 0.42, 0.34), 0.28, 0.05, 12, vary=0.22), mat("nat", (0.2, 0.17, 0.15), 0.9), y0=0.2)
+    wall = mat("tembok", (0.72, 0.56, 0.36) if rumah else (0.38, 0.55, 0.47), 0.88, 0.18, 9, vary=0.2)
     left, right, head = -1.385, -0.515, 2.105
     box(((-3 + left) / 2, 1.55, 2.4), (left + 3, 0.1, 5.0), wall, bevel=0)
     box(((3 + right) / 2, 1.55, 2.4), (3 - right, 0.1, 5.0), wall, bevel=0)
@@ -260,16 +261,16 @@ def teras(angle=0.0):
     box((0.4, 2.6, 1.4), (0.1, 2.0, 3.0), inner, bevel=0)
     box((-1.0, 2.6, 2.75), (3.4, 2.1, 0.1), inner, bevel=0)
     box((-1.0, 2.55, -0.05), (3.4, 2.1, 0.1), mat("lantai", (0.35, 0.3, 0.28), 0.5), bevel=0)
-    box((-0.75, 3.1, 0.16), (1.2, 0.75, 0.24), mat("kasur", (0.12, 0.22, 0.45), 0.95, 0.3, 40), bevel=0.05)
-    box((-1.0, 3.53, 1.65), (0.42, 0.02, 0.56), mat("poster", (0.75, 0.45, 0.15), 0.6), bevel=0.002)
+    box((-0.75, 3.1, 0.16), (1.2, 0.75, 0.24), mat("kasur", (0.42, 0.2, 0.09) if rumah else (0.12, 0.22, 0.45), 0.95, 0.3, 40), bevel=0.05)
+    box((-1.0, 3.53, 1.65), (0.42, 0.02, 0.56), mat("poster", (0.12, 0.35, 0.25) if rumah else (0.75, 0.45, 0.15), 0.6), bevel=0.002)
     bulb((-0.9, 2.6, 2.35), 26, (1, 0.74, 0.46), 0.07)
-    skirt = mat("plint", (0.22, 0.32, 0.28), 0.8, 0.2, 14, vary=0.35)
+    skirt = mat("plint", (0.32, 0.13, 0.09) if rumah else (0.22, 0.32, 0.28), 0.8, 0.2, 14, vary=0.35)
     box(((-3 + left) / 2, 1.49, 0.22), (left + 3, 0.03, 0.44), skirt, bevel=0.004)
     box(((3 + right) / 2, 1.49, 0.22), (3 - right, 0.03, 0.44), skirt, bevel=0.004)
-    w = wood()
+    w = wood("daun_pintu", (0.07, 0.2, 0.3)) if rumah else wood()
     leaf = [box((-0.95, 1.47, 1.05), (0.86, 0.06, 2.1), w)]
     for dz in (0.55, 1.5):
-        leaf.append(box((-0.95, 1.43, dz), (0.6, 0.03, 0.66), wood("panel", (0.24, 0.115, 0.05)), bevel=0.02))
+        leaf.append(box((-0.95, 1.43, dz), (0.6, 0.03, 0.66), wood("panel", (0.05, 0.15, 0.23) if rumah else (0.24, 0.115, 0.05)), bevel=0.02))
     for dx in (-0.47, 0.47):
         box((-0.95 + dx, 1.46, 1.08), (0.09, 0.1, 2.2), wood("kusen", (0.2, 0.09, 0.04)))
     box((-0.95, 1.455, 2.165), (1.04, 0.1, 0.09), wood("kusen", (0.2, 0.09, 0.04)))
@@ -280,21 +281,63 @@ def teras(angle=0.0):
         o.matrix_world = hinge @ o.matrix_world
     window(0.95, 1.5, 1.45, 0.95, 1.0, wood("jendela", (0.26, 0.12, 0.05)), emit((1.0, 0.72, 0.38), 1.6))
     cloth((0.72, 1.43, 1.9), 0.42, 0.95, mat("gorden", (0.75, 0.5, 0.3), 0.9), 4, 0.02)
-    rope = [(-2.2, 1.0, 2.42), (-0.7, 0.95, 2.34), (0.7, 0.95, 2.34), (2.2, 1.0, 2.42)]
-    tube(rope, 0.006, mat("tali", (0.85, 0.85, 0.8), 0.8))
-    for x, cw, ch, c in ((-1.45, 0.42, 0.5, (0.6, 0.16, 0.18)), (0.05, 0.46, 0.55, (0.12, 0.25, 0.5)), (0.62, 0.36, 0.42, (0.85, 0.8, 0.7)), (1.5, 0.44, 0.52, (0.8, 0.5, 0.12))):
-        cloth((x, 0.96, 2.36), cw, ch, mat("jemuran", c, 0.95, 0.1, 60, vary=0.15), 2.5, 0.025)
-        for dx in (-cw / 2 + 0.04, cw / 2 - 0.04):
-            box((x + dx, 0.955, 2.37), (0.012, 0.03, 0.06), mat("jepit", (0.9, 0.75, 0.2), 0.5), bevel=0.003)
-    plant((1.72, 1.1, 0), 1.25)
-    plant((-1.75, 1.15, 0), 1.0, 7)
-    sandal((-0.6, 0.95, 0), 0.25, (0.08, 0.2, 0.55))
-    sandal((-1.15, 0.98, 0), -0.15, (0.6, 0.12, 0.1))
-    blue = mat("galon", (0.12, 0.4, 0.75), 0.15, coat=0.6)
-    lathe([(0, 0), (0.13, 0), (0.14, 0.03), (0.13, 0.12), (0.14, 0.2), (0.13, 0.28), (0.13, 0.34), (0.05, 0.42), (0.035, 0.44), (0.035, 0.49), (0, 0.49)], blue, (0.42, 1.22, 0))
+    if rumah:
+        for x, y, c, n in ((1.72, 1.1, 1.3, 9), (1.25, 1.2, 0.8, 7), (0.45, 1.22, 0.95, 8), (-1.75, 1.15, 1.1, 8), (0.02, 1.25, 0.6, 6)):
+            plant((x, y, 0), c, n)
+        for x in (0.2, 1.75):  # pot gantung
+            tube([(x, 1.3, 3.0), (x, 1.3, 2.42)], 0.005, mat("tali", (0.3, 0.25, 0.2), 0.8))
+            plant((x, 1.3, 2.2), 0.62, 7)
+        box((-0.95, 1.12, 0.008), (0.8, 0.42, 0.016), mat("keset", (0.3, 0.2, 0.1), 1.0, 0.6, 90, vary=0.4))
+        sandal((-1.62, 0.85, 0), 0.2, (0.5, 0.12, 0.3))
+    else:
+        rope = [(-2.2, 1.0, 2.42), (-0.7, 0.95, 2.34), (0.7, 0.95, 2.34), (2.2, 1.0, 2.42)]
+        tube(rope, 0.006, mat("tali", (0.85, 0.85, 0.8), 0.8))
+        for x, cw, ch, c in ((-1.45, 0.42, 0.5, (0.6, 0.16, 0.18)), (0.05, 0.46, 0.55, (0.12, 0.25, 0.5)), (0.62, 0.36, 0.42, (0.85, 0.8, 0.7)), (1.5, 0.44, 0.52, (0.8, 0.5, 0.12))):
+            cloth((x, 0.96, 2.36), cw, ch, mat("jemuran", c, 0.95, 0.1, 60, vary=0.15), 2.5, 0.025)
+            for dx in (-cw / 2 + 0.04, cw / 2 - 0.04):
+                box((x + dx, 0.955, 2.37), (0.012, 0.03, 0.06), mat("jepit", (0.9, 0.75, 0.2), 0.5), bevel=0.003)
+        plant((1.72, 1.1, 0), 1.25)
+        plant((-1.75, 1.15, 0), 1.0, 7)
+        sandal((-0.6, 0.95, 0), 0.25, (0.08, 0.2, 0.55))
+        sandal((-1.15, 0.98, 0), -0.15, (0.6, 0.12, 0.1))
+        blue = mat("galon", (0.12, 0.4, 0.75), 0.15, coat=0.6)
+        lathe([(0, 0), (0.13, 0), (0.14, 0.03), (0.13, 0.12), (0.14, 0.2), (0.13, 0.28), (0.13, 0.34), (0.05, 0.42), (0.035, 0.44), (0.035, 0.49), (0, 0.49)], blue, (0.42, 1.22, 0))
     bulb((0.1, 0.9, 2.75), 45, (1, 0.75, 0.45), 0.08)
     light((-3, -3.2, 4.2), (0, 0.8, 0.8), 330, 1.6, (1, 0.86, 0.68))
     camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
+
+
+def insert_obatjatuh():
+    """Kantong obat, strip, dan kartu kontrol jatuh di lantai teras Mama."""
+    world((0.6, 0.62, 0.66), 0.4)
+    m = mat("keramik", (0.42, 0.2, 0.13), 0.3, 0.05, 12, vary=0.22)
+    box((0, 0, -0.03), (3, 3, 0.04), mat("nat", (0.2, 0.17, 0.15), 0.9), bevel=0)
+    for i in range(-3, 4):
+        for j in range(-3, 4):
+            box((i * 0.3 + 0.06, j * 0.3 + 0.1, -0.008), (0.294, 0.294, 0.016), m, bevel=0.003)
+    light((-0.9, 0.7, 1.1), (0, 0, 0), 22, 0.35, (1, 0.9, 0.76))
+    light((1.2, -0.6, 1.0), (0, 0, 0), 6, 0.8, (0.7, 0.8, 1))
+    textured(0.15, 0.2, "kontrol.png", (0.045, 0.075, 0.003), (0, 0, -0.3), rough=0.7, curl=0.004)
+    textured(0.13, 0.163, "kantong.png", (-0.045, -0.045, 0.012), (0, 0, 0.22), 0.008, 0.0006, 0.45)
+    foil = mat("foil", (0.82, 0.82, 0.84), 0.28, 0.35, 90, metal=0.9)
+    for ox, oy, r in ((0.085, -0.085, 0.5), (0.06, -0.15, -0.35)):
+        box((ox, oy, 0.004), (0.11, 0.045, 0.003), foil, (0, 0, r), 0.001)
+        c, sn = math.cos(r), math.sin(r)
+        for i in range(5):
+            for j in range(2):
+                x, y = (i - 2) * 0.02, (j - 0.5) * 0.02
+                bpy.ops.mesh.primitive_uv_sphere_add(radius=0.007, location=(ox + x * c - y * sn, oy + x * sn + y * c, 0.0055))
+                bpy.context.object.scale = (1, 1, 0.55)
+                done(bpy.context.object, mat("pil", (0.9, 0.55, 0.5), 0.25, coat=1), True)
+    camera((0.0, -0.3, 0.6), (0.0, -0.01, 0.0), 44, 6)
+
+
+def insert_kartuisi():
+    """Kartu kontrol, kolom pendamping sudah diisi Tevin."""
+    table()
+    textured(0.18, 0.24, "kontrol2.png", (-0.005, 0.0, 0.003), (0, 0, 0.07), rough=0.7, curl=0.003)
+    pen((0.075, -0.1, 0.012), (math.pi / 2 - 0.05, 0, -0.5))
+    camera((0.0, -0.22, 0.5), (0.0, -0.012, 0.0), 46, 6)
 
 
 def bulbwarm():
@@ -1115,6 +1158,12 @@ def pegang_amplop():
     camera((0, -0.9, 0.03), (0, 0, 0), 120)
 
 
+def pegang_kartu():
+    studio_light()
+    textured(0.15, 0.2, "kontrol.png", (0, 0, 0), (math.pi / 2, 0, 0), rough=0.7, curl=0.004)
+    camera((0, -0.9, 0.02), (0, 0, 0), 120)
+
+
 def bus():
     """Bus malam: kursi berderet, jendela dengan lampu jalan."""
     world((0.08, 0.11, 0.24), 0.45)
@@ -1149,9 +1198,9 @@ def bus():
     camera((0, -4.6, 1.45), (0, 1.0, 1.32), 38)
 
 
-SCENES = {f.__name__: f for f in (bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+SCENES = {f.__name__: f for f in (bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pegang_kartu, insert_obatjatuh, insert_kartuisi, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
-teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
+teras(ANGLE, NAME == "rumah") if NAME in ("teras", "rumah") else SCENES[NAME]()
 held = NAME.startswith("pegang_")
 r = scene.render
 r.engine = "CYCLES"
