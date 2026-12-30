@@ -7,6 +7,7 @@ export type Look = {
   id: string; seed: number; defs: string;
   back: string; torso: string; neck: string;
   headBack: string; earLeft: string; earRight: string; head: string; cheek: string; hair: string;
+  /** figuran: siluet tanpa wajah */ plain?: boolean;
   /** tambahan bukaan mata; Gion 0 karena selalu mengantuk */ awake?: number;
   skin: string; skinDark: string; lidColor: string; lash: string; iris: string; browColor: string; lip: string;
   eyes: { left: Point; right: Point; rx: number; ry: number }; brow: { dy: number; length: number; width: number };
@@ -236,6 +237,7 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look:
           <g transform={`translate(${turn > 0 ? turn * 5 : -turn * 26} ${-pose.nod * 9})`}><Svg html={look.earLeft} /></g>
           <g transform={`translate(${turn > 0 ? -turn * 26 : turn * 5} ${-pose.nod * 9})`}><Svg html={look.earRight} /></g>
           <g transform={`translate(300 520) scale(${1 - Math.abs(turn) * 0.015} ${1 + jaw * 0.004}) skewX(${-turn * 1.6}) translate(-300 -520)`}><Svg html={look.head} /></g>
+          {look.plain ? null : <>
           {face.blush > 0 ? <g fill="#d9483a" opacity={0.28 * face.blush}>
             <ellipse cx={left.at[0] - 20 * left.squeeze} cy={left.at[1] + 58} rx={36 * left.squeeze} ry="19" /><ellipse cx={right.at[0] + 20 * right.squeeze} cy={right.at[1] + 58} rx={36 * right.squeeze} ry="19" /></g> : null}
           <g transform={`translate(${cheek.x - 338 * cheek.squeeze} ${pose.nod * 13 + jaw * 0.5}) scale(${cheek.squeeze} 1)`}><Svg html={look.cheek} /></g>
@@ -244,7 +246,9 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look:
           <Eye look={look} c={right.at} face={face} side={1} squeeze={right.squeeze} />
           <g transform={`translate(${nose.at[0]} ${pose.nod * 17}) skewX(${-turn * 7}) scale(${1 - Math.abs(turn) * 0.1} 1) translate(-300 0)`}><Svg html={look.nose} /></g>
           <Mouth look={look} face={face} lips={lips} center={[mouth.at[0], mouth.at[1] + jaw * 0.6]} squeeze={mouth.squeeze} />
+          </>}
           <g transform={`translate(${300 + turn * 9} ${330 + pose.nod * 7}) skewX(${-state.hair * 0.9 * look.loose}) scale(${1.05 - look.loose * 0.05} ${1 - Math.abs(state.hair) * 0.002}) translate(-300 -330)`}><Svg html={look.hair} /></g>
+          {look.plain ? null : <>
           {brow(left, -1)}{brow(right, 1)}
           {look.glasses ? <g fill={look.glasses.lens} stroke={look.glasses.color} strokeWidth="8" strokeLinejoin="round">
             {look.glasses.chain ? <path d={`M${128 + turn * 14} 372 Q${116 + turn * 8} 500 ${196} 596 M${474 + turn * 14} 372 Q${486 + turn * 8} 500 ${406} 596`} fill="none" stroke={look.glasses.chain} strokeWidth="5" strokeDasharray="1 9" strokeLinecap="round" /> : null}
@@ -262,6 +266,7 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame }: { look:
           </g> : null}
           {face.sweat > 0.02 ? <path transform={`translate(${(look.glasses ? 150 : 166) + turn * 6} ${look.glasses ? 222 + drop * 42 : 285 + drop * 95})`} opacity={face.sweat * (1 - drop) * 0.95} d="M0 -24 Q17 4 0 13 Q-17 4 0 -24Z" fill="#8fd0ef" stroke="#fff" strokeWidth="3" /> : null}
           {face.tears > 0.6 ? <path transform={`translate(${right.at[0] + 25 * right.squeeze} ${right.at[1] + 38 + drop * 68})`} opacity={1 - drop} d="M0 -15 Q11 4 0 10 Q-11 4 0 -15Z" fill="#a8dcf2" /> : null}
+          </>}
         </g>
         {look.bag ? <g transform={`translate(${chest * 10} 0)`}>
           <Svg html={look.bag.strap} /><g transform={`rotate(${state.bag} ${look.bag.pivot[0]} ${look.bag.pivot[1]})`}><Svg html={look.bag.body} /></g></g> : null}

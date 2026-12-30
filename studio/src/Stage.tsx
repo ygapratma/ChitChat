@@ -4,10 +4,15 @@ import { camera, easeInOut, type CameraMove } from "./motion";
 import { simulate, type Key, type State } from "./life";
 import { HANDS } from "./life";
 import { Hand, Puppet, type Lips, type Look, type Prop } from "./Puppet";
-import { shut, wave } from "./pov";
+import { placeAt, shut, stride, wave, type ItemKey } from "./pov";
 
 export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean };
+/** Benda lepas di layar 1080x1920: gambar SVG (html, titik asal 0,0) atau berkas gambar (di tengah titik asal). */
+export type Item = { html?: string; file?: string; w?: number; h?: number; keys: ItemKey[]; /** di belakang tokoh */ back?: boolean };
 export type StageShot = {
+  items?: Item[];
+  /** hujan: kuat 0..1, dan rentang y tanah tempat percikan */ rain?: { k: number; ground: [number, number] };
+  /** jumlah langkah pemilik mata selama shot; latar dan tokoh bergerak bersama */ steps?: number;
   /** pintu yang membuka: gambar berurutan, dan tepi daun pintu (px layar) untuk tiap gambar */
   /** redup: gelap merambat dari tepi ke titik terang; kuat dari awal ke akhir shot (0..1) */ dim?: { at: [number, number]; from: number; to: number };
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
@@ -16,7 +21,7 @@ export type StageShot = {
   /** lewat mata tokoh: rambut di tepi pandangan, pangkuan, tangan yang melambai (naik, turun lagi) */ pov?: { hair?: boolean; lap?: boolean; hand?: [number, number] };
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
 };
-export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[]; /** suara hati: teks miring */ inner?: boolean };
+export type StageLine = { speaker: string; /** kosong = mulut bergerak tanpa suara */ vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[]; /** suara hati: teks miring */ inner?: boolean };
 export type StageProps = {
   /** tubuh pemilik mata, digambar di layar 1080x1920; blinks = detik mata tertutup penuh */ eyes?: { look: string; hairLeft: string; hairRight: string; lap: string; sleeve: string; blinks: number[] };
   duration: number; note: string; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
@@ -161,6 +166,42 @@ const Lids = ({ k }: { k: number }) => {
   );
 };
 
+const Items = ({ items, t }: { items: Item[]; t: number }) => (
+  <svg viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+    {items.map((it, i) => {
+      const a = placeAt(it.keys, t);
+      if (a.o <= 0) return null;
+      const [w, h] = [it.w ?? 0, it.h ?? 0];
+      return <g key={i} opacity={a.o} transform={`translate(${a.x} ${a.y}) rotate(${a.r}) scale(${a.s})`}>
+        {it.file ? <image href={staticFile(it.file)} x={-w / 2} y={-h / 2} width={w} height={h} /> : <g dangerouslySetInnerHTML={{ __html: it.html ?? "" }} />}
+      </g>;
+    })}
+  </svg>
+);
+
+const acak = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5453) % 1;
+/** Hujan: garis jatuh dua lapis dan percikan di tanah; sama di tiap render. */
+const Rain = ({ k, ground, t }: { k: number; ground: [number, number]; t: number }) => (
+  <svg viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0 }}>
+    {Array.from({ length: Math.round(150 * k) }, (_, i) => {
+      const near = i % 3 === 0;
+      const long = near ? 150 : 80;
+      const y = ((acak(i) * 2200 + t * (near ? 3100 : 2200)) % 2200) - 180;
+      const x = acak(i + 500) * 1240 - 40 - y * 0.06;
+      return <line key={i} x1={x} y1={y} x2={x - long * 0.06} y2={y + long} stroke="#cfe0f5" strokeWidth={near ? 3.2 : 1.8} strokeLinecap="round" opacity={near ? 0.3 : 0.24} />;
+    })}
+    {Array.from({ length: Math.round(46 * k) }, (_, i) => {
+      const life = t * 2.6 + acak(i + 900);
+      const n = Math.floor(life);
+      const p = life - n;
+      const deep = acak(i * 7 + n * 13);
+      const y = ground[0] + (ground[1] - ground[0]) * deep;
+      const r = (6 + 22 * p) * (0.5 + deep);
+      return <ellipse key={`p${i}`} cx={acak(i * 3 + n * 31) * 1080} cy={y} rx={r} ry={r * 0.3} fill="none" stroke="#dce9f8" strokeWidth={2.4} opacity={0.5 * (1 - p)} />;
+    })}
+  </svg>
+);
+
 const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -172,17 +213,21 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
     const [a, b] = [shot.path.from, shot.path.to];
     [base.scale, base.x, base.y] = [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * e);
   }
-  const cam = base;
+  const walk = shot.steps ? stride(p, shot.steps) : { x: 0, y: 0 };
+  const cam = { scale: base.scale, x: base.x + walk.x, y: base.y + walk.y };
+  // saat berjalan, latar ikut membesar sama persis dengan tokoh
+  const plate = shot.steps ? { transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" } : { transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` };
   const door = shot.door;
   const step = door ? Math.max(0, Math.min(door.files.length - 1, Math.floor(easeInOut(Math.max(0, Math.min(1, (t - door.at) / door.seconds))) * (door.files.length - 1) + 0.5))) : 0;
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#1b1714" }}>
-      <AbsoluteFill style={{ transform: `translate(${cam.x * 0.5}px, ${cam.y * 0.5}px) scale(${1 + (cam.scale - 1) * (shot.actors.length ? 0.5 : 1)})` }}>
+      <AbsoluteFill style={plate}>
         <Plate file={door ? door.files[step] : shot.plate} zoom={shot.zoom} at={shot.at} blur={shot.blur} />
         {/* warna suasana hanya untuk latar: warna karakter terkunci */}
         {shot.tint ? <AbsoluteFill style={{ background: shot.tint, mixBlendMode: "soft-light" }} /> : null}
       </AbsoluteFill>
       <AbsoluteFill style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }}>
+        {shot.items ? <Items items={shot.items.filter((i) => i.back)} t={t} /> : null}
         {shot.actors.map((a) => {
           if (!a.inside || !door) return <Performer key={a.name} actor={a} props={props} />;
           const [top, right, bottom] = [door.box[1], door.box[2], door.box[3]];
@@ -192,7 +237,9 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
             </AbsoluteFill>
           );
         })}
+        {shot.items ? <Items items={shot.items.filter((i) => !i.back)} t={t} /> : null}
       </AbsoluteFill>
+      {shot.rain ? <Rain {...shot.rain} t={t} /> : null}
       {shot.pov && props.eyes ? <Eyes shot={shot} props={props} t={t} x={cam.x} y={cam.y} /> : null}
       {shot.dim ? (() => {
         const k = shot.dim.from + (shot.dim.to - shot.dim.from) * easeInOut(Math.max(0, Math.min(1, (p - 0.12) / 0.78)));
@@ -239,7 +286,7 @@ export const Stage = (props: StageProps) => {
           </div>
         </AbsoluteFill>
       ) : null}
-      {props.lines.map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
+      {props.lines.filter((l) => l.vo).map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
       {props.sfx.map((s, i) => <Sequence key={i} from={Math.round(s.at * fps)}><Audio src={staticFile(s.file)} volume={s.volume} /></Sequence>)}
       {props.music ? <Audio src={staticFile(props.music)} volume={(f) => {
         const near = Math.min(...props.lines.map((l) => Math.max(l.start - f / fps, f / fps - l.start - l.env.length / fps, 0)), 9);
