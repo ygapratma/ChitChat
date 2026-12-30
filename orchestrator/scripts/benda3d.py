@@ -1586,8 +1586,8 @@ def insert_kunci():
     camera((0.03, -0.34, 0.29), (0.012, 0.1, 0.03), 38, 3.2, (0.03, 0, 0.0))
 
 
-def insert_telur():
-    """Nasi bungkus dibuka: dua telur balado."""
+def insert_telur(telur=2):
+    """Nasi bungkus dibuka: telur balado sebanyak `telur`."""
     meja_warung("sore")
     kertas = cloth((0, 0.18, 0.012), 0.4, 0.36, mat("kertas nasi", (0.5, 0.32, 0.15), 0.8, 0.3, 14, vary=0.2), 2.5, 0.004, (-math.pi / 2, 0, 0.12))
     nasi = mat("nasi", (0.9, 0.88, 0.8), 0.6)
@@ -1597,7 +1597,7 @@ def insert_telur():
         a, r = g.random() * 6.28, g.random() ** 0.5
         ball((-0.01 + math.cos(a) * r * 0.1, 0.015 + math.sin(a) * r * 0.085, 0.006 + 0.046 * math.sqrt(max(0, 1 - r * r))), (0.0052, 0.0022, 0.0022), nasi, (0, 0, g.random() * 6))
     balado = mat("telur balado", (0.78, 0.27, 0.08), 0.22, 0.35, 45, vary=0.45, coat=0.8)
-    for x, y, a in ((-0.036, -0.03, 0.5), (0.036, -0.024, -0.35)):
+    for x, y, a in ((-0.036, -0.03, 0.5), (0.036, -0.024, -0.35))[:telur]:
         ball((x, y, 0.066), (0.027, 0.036, 0.026), balado, (0, 0, a), 0.0)
         for i in range(26):
             b, d = g.random() * 6.28, g.random()
@@ -1607,6 +1607,98 @@ def insert_telur():
     for i in range(3):
         box((-0.085 + i * 0.012, 0.06 - i * 0.012, 0.045 + 0.008 * i), (0.05, 0.04, 0.011), mat("tempe", (0.55, 0.33, 0.12), 0.7, 0.5, 45, vary=0.4), (0.2, 0.15, 0.3 * i), 0.004)
     camera((0.0, -0.36, 0.42), (0.0, 0.0, 0.03), 44, 5, (0, -0.03, 0.07))
+
+
+def depan_siang():
+    _warung("siang", (0.05, -2.5, 1.3), (0.1, 1.5, 1.05), 33)
+
+
+def depan_sore():
+    _warung("sore", (0.05, -2.5, 1.3), (0.1, 1.5, 1.05), 33)
+
+
+def depan_sore_dekat():
+    _warung("sore", (0.0, -0.95, 1.35), (0.15, 2.4, 1.38), 48, 1.2, (0.1, 0.2, 1.3))
+
+
+def samping_sore():
+    _warung("sore", (-1.5, 0.05, 1.2), (1.6, 0.95, 1.18), 32, 5, (0.6, 0.6, 1.2))
+
+
+def samping_sore_dekat():
+    _warung("sore", (-1.2, 0.0, 1.25), (1.2, 1.75, 1.36), 46, 1.4, (-0.3, 0.55, 1.3))
+
+
+def insert_kopi():
+    """Gelas kopi di bangku, dilihat dari atas oleh pemiliknya."""
+    meja_warung()
+    kaca = mat("kaca", (0.85, 0.92, 0.93), 0.04, coat=1)
+    kaca.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = 0.8
+    lathe([(0, 0), (0.032, 0), (0.034, 0.004), (0.042, 0.1), (0.039, 0.1), (0.031, 0.008), (0, 0.008)], kaca)
+    cyl((0, 0, 0.044), 0.0345, 0.068, mat("kopi", (0.055, 0.022, 0.01), 0.06, coat=1), bevel=0.002)
+    lathe([(0.036, 0.0775), (0.0372, 0.0785), (0.036, 0.0795)], mat("buih", (0.35, 0.2, 0.1), 0.5, 0.3, 60))
+    lathe([(0, 0.0), (0.05, 0.0), (0.075, 0.012), (0.076, 0.014), (0.05, 0.004), (0, 0.003)], mat("tatakan", (0.86, 0.86, 0.82), 0.15, coat=1), (0, 0, -0.001))
+    camera((0.0, -0.27, 0.36), (0.0, 0.0, 0.055), 50, 5, (0, -0.02, 0.09))
+
+
+def pegang_koin():
+    studio_light()
+    k = mat("koin", (0.78, 0.78, 0.8), 0.28, metal=1)
+    cyl((0, 0, 0), 0.05, 0.007, k, (1.15, 0.2, 0), 0.002)
+    lathe([(0.041, 0.0), (0.043, 0.0012), (0.045, 0.0)], k, (0, 0, 0)).rotation_euler = (1.15, 0.2, 0)
+    camera((0, -0.9, 0.1), (0, 0, 0), 190)
+
+
+def insert_telur1():
+    insert_telur(1)
+
+
+def insert_nasi0():
+    insert_telur(0)
+
+
+def pegang_telur():
+    """Satu telur balado, untuk dipindahkan."""
+    studio_light()
+    g = random.Random(4)
+    ball((0, 0, 0), (0.036, 0.03, 0.027), mat("telur balado", (0.78, 0.27, 0.08), 0.22, 0.35, 45, vary=0.45, coat=0.8), (0, 0.2, 0))
+    for i in range(34):
+        a, b = g.random() * 6.28, g.uniform(-0.2, 1.4)
+        ball((math.cos(a) * math.cos(b) * 0.036, math.sin(a) * math.cos(b) * 0.03, math.sin(b) * 0.027), (0.0045, 0.0032, 0.002), mat("cabai", (0.6, 0.06, 0.02), 0.3, coat=0.6), (0, 0, a))
+    camera((0, -0.7, 0.55), (0, 0, 0), 190)
+
+
+def insert_surat():
+    """Surat PHK di atas map, dengan kartu pegawai di sebelahnya."""
+    meja_warung("malam")
+    box((0.01, 0.0, 0.002), (0.25, 0.345, 0.004), mat("map", (0.55, 0.36, 0.16), 0.8, 0.1, 30, vary=0.1), (0, 0, 0.05), 0.001)
+    textured(0.21, 0.297, "surat.png", (0, 0, 0.0055), (0, 0, 0.02), rough=0.9)
+    light((-0.5, -0.4, 0.9), (0, 0, 0), 9, 0.35, (1, 0.86, 0.66))
+    camera((0.0, -0.13, 0.5), (0.0, 0.028, 0.0), 47, 8)
+
+
+def insert_chatibu1():
+    _hp("chatibu1.png")
+
+
+def insert_chatibu2():
+    _hp("chatibu2.png")
+
+
+def dinding_kos():
+    """Dinding kamar dan paku gantungan, cahaya pagi dari jendela."""
+    world((0.75, 0.8, 0.95), 0.35)
+    box((0, 0.3, 1.3), (4, 0.1, 3), mat("tembok kos", (0.42, 0.55, 0.5), 0.9, 0.18, 9, vary=0.16), bevel=0)
+    box((0, 0.24, 0.12), (4, 0.03, 0.24), wood("lis kos", (0.3, 0.18, 0.1), 0.6))
+    cyl((0, 0.2, 2.18), 0.012, 0.13, mat("paku", (0.3, 0.3, 0.32), 0.3, metal=1), (math.pi / 2, 0, 0))
+    textured(0.27, 0.365, "kalender.png", (-0.47, 0.245, 1.92), (math.pi / 2, 0, 0), rough=0.8)
+    hitam = mat("kusen", (0.1, 0.07, 0.05), 0.8)
+    for x in (-1.75, -1.2, -0.65):
+        box((x, -2.0, 2.6), (0.05, 0.05, 1.5), hitam)
+    for z in (1.9, 2.6, 3.3):
+        box((-1.2, -2.0, z), (1.15, 0.05, 0.05), hitam)
+    sun((math.radians(62), 0, math.radians(-28)), 4.0, (1, 0.8, 0.55), 0.01)
+    camera((0, -2.6, 1.45), (0, 0.3, 1.45), 42)
 
 
 def insert_pigura():
@@ -1624,7 +1716,7 @@ def insert_pigura():
     camera((0.03, -0.66, 0.3), (0.0, 0.08, 0.13), 44, 3.2, (0, 0.19, 0.16))
 
 
-SCENES = {f.__name__: f for f in (warung_siang, warung_siang_dekat, warung_sore, warung_sore_dekat, seberang, malam_kosong, lapis_bangku0, lapis_bangku1, lapis_bangku2, pegang_bungkus, pegang_rokok, malam_dekat, insert_titipan, kampung_kiri, trotoar, tanah, lapis_meja, layar_mie, insert_foto, insert_kaleng3, insert_kaleng4, insert_kunci, insert_telur, insert_pigura, kampung, kampung_brosur, kampung_tiang, kampung_dekat, bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+SCENES = {f.__name__: f for f in (depan_siang, depan_sore, depan_sore_dekat, samping_sore, samping_sore_dekat, insert_kopi, pegang_koin, insert_telur1, insert_nasi0, pegang_telur, insert_surat, insert_chatibu1, insert_chatibu2, dinding_kos, warung_siang, warung_siang_dekat, warung_sore, warung_sore_dekat, seberang, malam_kosong, lapis_bangku0, lapis_bangku1, lapis_bangku2, pegang_bungkus, pegang_rokok, malam_dekat, insert_titipan, kampung_kiri, trotoar, tanah, lapis_meja, layar_mie, insert_foto, insert_kaleng3, insert_kaleng4, insert_kunci, insert_telur, insert_pigura, kampung, kampung_brosur, kampung_tiang, kampung_dekat, bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")

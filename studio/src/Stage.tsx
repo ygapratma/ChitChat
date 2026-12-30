@@ -18,12 +18,13 @@ export type StageShot = {
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
   /** tampilan panggilan video di HP: jempol menutup kamera, atau kamera mati. since = detik mulai panggilan */ call?: { kind: "gambar" | "jempol" | "hitam"; since: number; skin?: string; /** jempol mendekati tombol tutup: mulai, berhenti */ thumb?: [number, number] };
-  /** lewat mata tokoh: rambut di tepi pandangan, pangkuan, tangan yang melambai (naik, turun lagi) */ pov?: { hair?: boolean; lap?: boolean; hand?: [number, number]; /** tangan menerima, bukan melambai */ take?: boolean };
+  /** lewat mata tokoh: rambut di tepi pandangan, pangkuan, tangan yang melambai (naik, turun lagi) */ pov?: { hair?: boolean; lap?: boolean; hand?: [number, number]; /** tangan menerima, bukan melambai */ take?: boolean; /** mata siapa: kunci di `eyesBy`; kosong = `eyes` */ as?: string };
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
 };
-export type StageLine = { speaker: string; /** kosong = mulut bergerak tanpa suara */ vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[]; /** suara hati: teks miring */ inner?: boolean };
+export type StageLine = { speaker: string; /** kosong = mulut bergerak tanpa suara */ vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[]; /** suara hati: teks miring */ inner?: boolean; /** geser teks (px) bila menutupi kejadian */ dy?: number };
+export type Body = { look: string; hairLeft: string; hairRight: string; lap: string; sleeve: string };
 export type StageProps = {
-  /** tubuh pemilik mata, digambar di layar 1080x1920; blinks = detik mata tertutup penuh */ eyes?: { look: string; hairLeft: string; hairRight: string; lap: string; sleeve: string; blinks: number[] };
+  /** tubuh pemilik mata, digambar di layar 1080x1920; blinks = detik mata tertutup penuh */ eyes?: Body & { blinks: number[] }; /** tubuh pemilik mata lain, dipilih lewat `pov.as` */ eyesBy?: Record<string, Body>;
   duration: number; note: string; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
@@ -130,8 +131,8 @@ const CallView = ({ call, t }: { call: NonNullable<StageShot["call"]>; t: number
 
 /** Yang terlihat dari mata tokoh; bergeser lebih jauh daripada dunia karena paling dekat. */
 const Eyes = ({ shot, props, t, x, y }: { shot: StageShot; props: StageProps; t: number; x: number; y: number }) => {
-  const eyes = props.eyes!;
   const pov = shot.pov!;
+  const eyes = (pov.as && props.eyesBy?.[pov.as]) || props.eyes!;
   const look = props.looks[eyes.look];
   const settle = Math.exp(-(t - shot.start) * 3.2);
   const raise = pov.hand ? easeInOut((t - pov.hand[0]) / 0.55) * (1 - easeInOut((t - pov.hand[1]) / 0.5)) : 0;
@@ -266,7 +267,7 @@ export const Stage = (props: StageProps) => {
       <ShotLayer shot={shot} props={props} />
       {props.eyes && shut(t, props.eyes.blinks) > 0 ? <Lids k={shut(t, props.eyes.blinks)} /> : null}
       {phrase && line ? (
-        <div style={{ position: "absolute", left: subtitle.x, top: subtitle.y, width: subtitle.width, height: subtitle.height, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
+        <div style={{ position: "absolute", left: subtitle.x, top: subtitle.y + (line.dy ?? 0), width: subtitle.width, height: subtitle.height, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
           <div style={{ font: `900 56px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, fontStyle: line.inner ? "italic" : undefined, textWrap: "balance", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{phrase.text}</div>
         </div>
       ) : null}
