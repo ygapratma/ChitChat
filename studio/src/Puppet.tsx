@@ -31,7 +31,7 @@ const Line = ({ points, color, width, opacity }: { points: Point[]; color: strin
 );
 
 /** Tangan dengan empat jari dan jempol; +x searah lengan bawah. */
-const Hand = ({ look, shape, flip }: { look: Look; shape: number[]; flip: 1 | -1 }) => {
+export const Hand = ({ look, shape, flip }: { look: Look; shape: number[]; flip: 1 | -1 }) => {
   const [a, b, c, d, spread, thumb] = shape;
   const lengths = [33, 37, 35, 28];
   const fingers = [a, b, c, d].map((curl, i) => {

@@ -2,7 +2,9 @@ import { AbsoluteFill, Audio, Img, interpolate, Sequence, staticFile, useCurrent
 import { LAYOUT } from "./layout";
 import { camera, easeInOut, type CameraMove } from "./motion";
 import { simulate, type Key, type State } from "./life";
-import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
+import { HANDS } from "./life";
+import { Hand, Puppet, type Lips, type Look, type Prop } from "./Puppet";
+import { shut, wave } from "./pov";
 
 export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean };
 export type StageShot = {
@@ -11,14 +13,16 @@ export type StageShot = {
   door?: { at: number; seconds: number; files: string[]; edges: number[]; box: [number, number, number, number] };
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
   /** tampilan panggilan video di HP: jempol menutup kamera, atau kamera mati. since = detik mulai panggilan */ call?: { kind: "gambar" | "jempol" | "hitam"; since: number; skin?: string; /** jempol mendekati tombol tutup: mulai, berhenti */ thumb?: [number, number] };
+  /** lewat mata tokoh: rambut di tepi pandangan, pangkuan, tangan yang melambai (naik, turun lagi) */ pov?: { hair?: boolean; lap?: boolean; hand?: [number, number] };
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
 };
-export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[] };
+export type StageLine = { speaker: string; vo: string; start: number; env: number[]; lips?: Lips[]; phrases: { text: string; from: number; to: number; mark?: boolean }[]; /** suara hati: teks miring */ inner?: boolean };
 export type StageProps = {
+  /** tubuh pemilik mata, digambar di layar 1080x1920; blinks = detik mata tertutup penuh */ eyes?: { look: string; hairLeft: string; hairRight: string; lap: string; sleeve: string; blinks: number[] };
   duration: number; note: string; narrator: string; looks: Record<string, Look>; shots: StageShot[]; lines: StageLine[];
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
-  titles?: { text: string; from: number; to: number; top?: number; gold?: boolean }[];
+  titles?: { text: string; from: number; to: number; top?: number; gold?: boolean; size?: number }[];
   /** kartu penutup bersambung */ next?: { from: number; title: string; text: string };
 };
 
@@ -119,6 +123,44 @@ const CallView = ({ call, t }: { call: NonNullable<StageShot["call"]>; t: number
   );
 };
 
+/** Yang terlihat dari mata tokoh; bergeser lebih jauh daripada dunia karena paling dekat. */
+const Eyes = ({ shot, props, t, x, y }: { shot: StageShot; props: StageProps; t: number; x: number; y: number }) => {
+  const eyes = props.eyes!;
+  const pov = shot.pov!;
+  const look = props.looks[eyes.look];
+  const settle = Math.exp(-(t - shot.start) * 3.2);
+  const raise = pov.hand ? easeInOut((t - pov.hand[0]) / 0.55) * (1 - easeInOut((t - pov.hand[1]) / 0.5)) : 0;
+  const html = (h: string) => ({ dangerouslySetInnerHTML: { __html: h } });
+  return (
+    <svg viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+      {pov.lap ? <g transform={`translate(${x * 0.6} ${y * 0.6})`} {...html(eyes.lap)} /> : null}
+      {pov.hand && raise > 0 ? (
+        <g transform={`translate(${840 + (1 - raise) * 120} ${1420 + (1 - raise) * 900}) rotate(${-98 + wave(t, pov.hand)}) scale(3.1)`} style={{ filter: "drop-shadow(-5px 7px 5px #0005)" }}>
+          <rect x="-100" y="-19" width="104" height="38" fill={look.skinDark} /><rect x="-100" y="-17" width="110" height="34" fill={look.skin} />
+          <Hand look={look} shape={HANDS.buka} flip={1} />
+          <g {...html(eyes.sleeve)} />
+        </g>
+      ) : null}
+      {pov.hair ? <g style={{ filter: "blur(2.5px)" }}>
+        <g transform={`translate(${x * 1.5 - settle * 26} ${y}) rotate(${settle * 3} 0 0)`} {...html(eyes.hairLeft)} />
+        <g transform={`translate(${x * 1.5 - settle * 20} ${y}) rotate(${settle * 2.4} 1080 0)`} {...html(eyes.hairRight)} />
+      </g> : null}
+    </svg>
+  );
+};
+
+/** Kelopak atas dan bawah; potongan gambar jatuh saat keduanya bertemu. */
+const Lids = ({ k }: { k: number }) => {
+  const top = -140 + k * 1240;
+  const low = 2060 - k * 1010;
+  return (
+    <svg viewBox="0 0 1080 1920" style={{ position: "absolute", inset: 0, overflow: "visible", filter: "blur(16px)" }}>
+      <path d={`M-80 -200 H1160 V${top - 130 * (1 - k)} Q540 ${top + 110 * (1 - k)} -80 ${top - 130 * (1 - k)} Z`} fill="#1d100b" />
+      <path d={`M-80 2120 H1160 V${low + 110 * (1 - k)} Q540 ${low - 70 * (1 - k)} -80 ${low + 110 * (1 - k)} Z`} fill="#1d100b" />
+    </svg>
+  );
+};
+
 const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -151,6 +193,7 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
           );
         })}
       </AbsoluteFill>
+      {shot.pov && props.eyes ? <Eyes shot={shot} props={props} t={t} x={cam.x} y={cam.y} /> : null}
       {shot.dim ? (() => {
         const k = shot.dim.from + (shot.dim.to - shot.dim.from) * easeInOut(Math.max(0, Math.min(1, (p - 0.12) / 0.78)));
         const [x, y] = shot.dim.at;
@@ -174,9 +217,10 @@ export const Stage = (props: StageProps) => {
   return (
     <AbsoluteFill>
       <ShotLayer shot={shot} props={props} />
+      {props.eyes && shut(t, props.eyes.blinks) > 0 ? <Lids k={shut(t, props.eyes.blinks)} /> : null}
       {phrase && line ? (
         <div style={{ position: "absolute", left: subtitle.x, top: subtitle.y, width: subtitle.width, height: subtitle.height, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", textAlign: "center" }}>
-          <div style={{ font: `900 56px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, textWrap: "balance", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{phrase.text}</div>
+          <div style={{ font: `900 56px/1.18 ${FONT}`, color: phrase.mark ? "#ffd84d" : "#fff", WebkitTextStroke: "11px #14151f", paintOrder: "stroke fill", maxWidth: 740, fontStyle: line.inner ? "italic" : undefined, textWrap: "balance", transform: `scale(${interpolate(t - phrase.from, [0, 0.12], [0.9, 1], { extrapolateRight: "clamp" })})` }}>{phrase.text}</div>
         </div>
       ) : null}
       {props.note ? <div style={{ position: "absolute", left: label.x, top: label.y, width: label.width, font: `700 22px ${FONT}`, textAlign: "right", color: "#fff" }}>
@@ -184,7 +228,7 @@ export const Stage = (props: StageProps) => {
       </div> : null}
       {props.titles?.filter((x) => t >= x.from && t < x.to).map((x) => (
         <div key={x.text} style={{ position: "absolute", left: 120, top: x.top ?? 318, width: 780, textAlign: "center", transform: `scale(${interpolate(t - x.from, [0, 0.14], [0.94, 1], { extrapolateRight: "clamp" })})` }}>
-          <span style={{ display: "inline-block", background: x.gold ? "#ffd84d" : "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 39px/1.2 ${FONT}` }}>{x.text}</span>
+          <span style={{ display: "inline-block", background: x.gold ? "#ffd84d" : "#fff", color: "#14151f", borderRadius: 18, padding: "12px 24px", whiteSpace: "nowrap", font: `900 ${x.size ?? 39}px/1.2 ${FONT}` }}>{x.text}</span>
         </div>
       ))}
       {props.next && t >= props.next.from ? (
