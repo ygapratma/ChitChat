@@ -1732,7 +1732,206 @@ def insert_pigura():
     camera((0.03, -0.66, 0.3), (0.0, 0.08, 0.13), 44, 3.2, (0, 0.19, 0.16))
 
 
-SCENES = {f.__name__: f for f in (depan_siang, depan_sore, depan_sore_dekat, samping_sore, samping_sore_dekat, insert_kopi, pegang_koin, insert_telur1, insert_nasi0, pegang_telur, insert_surat, insert_chatibu1, insert_chatibu2, insert_riwayat, insert_chatteman, insert_chattunggu, insert_chatkabar, dinding_kos, warung_siang, warung_siang_dekat, warung_sore, warung_sore_dekat, seberang, malam_kosong, lapis_bangku0, lapis_bangku1, lapis_bangku2, pegang_bungkus, pegang_rokok, malam_dekat, insert_titipan, kampung_kiri, trotoar, tanah, lapis_meja, layar_mie, insert_foto, insert_kaleng3, insert_kaleng4, insert_kunci, insert_telur, insert_pigura, kampung, kampung_brosur, kampung_tiang, kampung_dekat, bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+def _jalan(isi, waktu="sore", balik=False, loc=(0, -1.6, 1.0), target=(0, 9, 0.58), lens=27, blur=0.0, focus=None, gang=True):
+    """Jalan kampung dilihat memanjang. isi: "kosong", "air" (genangan), "lubang" (airnya surut), "tambal"."""
+    d = -1 if balik else 1
+    langit, terang, rot, kuat, warna = {
+        "sore": ((0.50, 0.66, 0.92), 0.8, (58, 0, -62), 4.2, (1, 0.62, 0.34)),
+        "pagi": ((0.55, 0.72, 0.95), 0.8, (55, 0, 48), 3.4, (1, 0.9, 0.76)),
+        "siang": ((0.42, 0.66, 0.98), 0.8, (42, 0, -35), 4.2, (1, 0.9, 0.74))}[waktu]
+    world(langit, terang)
+    aspal = mat("aspal", (0.17, 0.165, 0.165), 0.88, 0.6, 60, vary=0.3)
+    tanah = mat("tanah", (0.40, 0.32, 0.23), 0.95, 0.5, 14, vary=0.3)
+    beton = mat("semen", (0.47, 0.45, 0.41), 0.9, 0.3, 12, vary=0.22)
+    ly, rad = 2.1, 0.62  # pusat dan jari-jari lubang
+    x0, x1, y0, y1 = -1.05, 1.05, ly - 1.05, ly + 1.05
+    if isi in ("air", "lubang"):
+        n = 220
+        v, f, g = [], [], random.Random(11)
+        ph = [g.random() * 6.28 for _ in range(6)]
+        for j in range(n + 1):
+            for i in range(n + 1):
+                x, y = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * j / n
+                r, a = math.hypot(x, (y - ly) * 1.0), math.atan2(y - ly, x)
+                tepi = rad * (1 + 0.1 * math.sin(3 * a + ph[0]) + 0.07 * math.sin(5 * a + ph[1]) + 0.045 * math.sin(11 * a + ph[2]) + 0.02 * math.sin(23 * a + ph[3]))
+                q = max(0.0, min(1.0, (tepi - r) / 0.09))
+                z = -0.34 * q * q * (3 - 2 * q) - 0.05 * max(0.0, min(1.0, (tepi + 0.16 - r) / 0.16)) * (1 if r < tepi + 0.16 else 0)
+                z += 0.012 * math.sin(17 * x + ph[4]) * math.sin(19 * y + ph[5]) * q
+                v.append((x, y, z))
+        for j in range(n):
+            for i in range(n):
+                k = j * (n + 1) + i
+                f.append((k, k + 1, k + n + 2, k + n + 1))
+        me = bpy.data.meshes.new("lubang")
+        me.from_pydata(v, [], f)
+        o = bpy.data.objects.new("lubang", me)
+        scene.collection.objects.link(o)
+        done(o, aspal, True)
+        o.data.materials.append(mat("lubang dalam", (0.13, 0.085, 0.055), 0.95, 0.8, 25, vary=0.4))
+        for p in o.data.polygons:
+            if v[p.vertices[0]][2] < -0.075:
+                p.material_index = 1
+        for a, b, c, e in ((-1.8, x0, -8, 60), (x1, 1.8, -8, 60), (x0, x1, -8, y0), (x0, x1, y1, 60)):
+            box(((a + b) / 2, (c + e) / 2, -0.05), (b - a, e - c, 0.1), aspal, bevel=0)
+        air = mat("air", (0.62, 0.56, 0.5) if isi == "air" else (0.16, 0.12, 0.09), 0.04, 0.05, 5, metal=0.75, coat=1)
+        box((0, ly, -0.026 if isi == "air" else -0.31), (1.7, 1.7, 0.004), air, bevel=0)
+        for i in range(46):
+            a, r = g.random() * 6.28, rad * (1.12 + g.random() * 0.45)
+            s = 0.008 + g.random() ** 2 * 0.03
+            ball((math.cos(a) * r, ly + math.sin(a) * r, s * 0.2), (s, s * 1.3, s * 0.8), aspal if i % 3 else beton)
+    else:
+        box((0, 26, -0.05), (3.6, 68, 0.1), aspal, bevel=0)
+    if isi == "tambal":
+        g = random.Random(11)
+        k = 26
+        pts = [(rad * 1.3 * (1 + 0.1 * math.sin(3 * a + 1) + 0.06 * g.random()) * math.cos(a), ly + rad * 1.3 * (1 + 0.08 * math.sin(4 * a)) * math.sin(a)) for a in (i / k * 6.283 for i in range(k))]
+        me = bpy.data.meshes.new("tambal")
+        me.from_pydata([(x, y, 0.0) for x, y in pts] + [(x * 0.96, ly + (y - ly) * 0.96, 0.028) for x, y in pts], [], [tuple(range(k, 2 * k))] + [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)])
+        o = bpy.data.objects.new("tambal", me)
+        scene.collection.objects.link(o)
+        done(o, mat("tambalan", (0.40, 0.375, 0.34), 0.95, 1.0, 40, vary=0.35))
+    for s in (-1, 1):
+        box((s * 10.9, 26, -0.09), (18.2, 70, 0.08), tanah, bevel=0)
+    for s in (-1, 1):
+        box((s * 1.87, 26, 0.0), (0.14, 68, 0.1), beton, bevel=0.015)
+    # kiri: rumah kuning dan pagar bambu; kanan: tembok biru, warung bertenda, tiang listrik
+    kusen = mat("kusen", (0.20, 0.36, 0.33), 0.55, 0.1, 30, vary=0.15)
+    kaca = mat("kaca", (0.03, 0.05, 0.06), 0.12)
+    bambu = mat("bambu", (0.55, 0.42, 0.2), 0.6, 0.2, 20, vary=0.35)
+    genting = [mat(f"genting{i}", c, 0.85, 0.25, 25, vary=0.3) for i, c in enumerate(((0.52, 0.18, 0.09), (0.45, 0.15, 0.08), (0.58, 0.23, 0.12)))]
+
+    def rumah(s, y, pj, tembok, tinggi=2.7):
+        x = s * 4.4
+        box((x, y, tinggi / 2), (2.6, pj, tinggi), mat("tembok", tembok, 0.85, 0.12, 9, vary=0.12), bevel=0.01)
+        box((x, y, 0.3), (2.66, pj + 0.04, 0.6), mat("plint", (0.24, 0.40, 0.36), 0.8, 0.12, 12, vary=0.2), bevel=0.01)
+        m = s * 3.08
+        for dy in (-pj * 0.3, pj * 0.3):
+            box((m, y + dy, 1.6), (0.08, 0.95, 1.05), kusen, bevel=0.02)
+            box((m - s * 0.03, y + dy, 1.6), (0.06, 0.8, 0.9), kaca, bevel=0.01)
+        box((m, y, 1.05), (0.08, 0.85, 2.1), kusen, bevel=0.02)
+        for j in range(5):
+            for i in range(int(pj / 0.2) + 3):
+                cyl((s * (2.85 + j * 0.3), y - pj / 2 - 0.2 + i * 0.2, tinggi - 0.02 + j * 0.18), 0.1, 0.36, genting[(i * 7 + j * 5) % 3], (0, math.pi / 2 - s * 0.54, 0))
+
+    rumah(-d, 5.2, 4.4, (0.86, 0.70, 0.42))
+    rumah(-d, 13.5, 5.0, (0.74, 0.50, 0.40))
+    rumah(d, 11.2, 4.6, (0.45, 0.62, 0.68))
+    rumah(d, 19.0, 5.0, (0.80, 0.74, 0.60))
+    rumah(-d, 22.0, 5.0, (0.55, 0.66, 0.5))
+    # warung bertenda merah putih, tempat Farhan menunggu
+    papan = wood("papan", (0.42, 0.24, 0.11), 0.6)
+    box((d * 4.0, 5.6, 1.2), (1.8, 2.8, 2.4), papan, bevel=0.01)
+    box((d * 2.95, 5.6, 0.5), (0.35, 2.7, 1.0), papan, bevel=0.02)
+    box((d * 2.95, 5.6, 1.02), (0.45, 2.8, 0.06), kusen, bevel=0.01)
+    for i in range(10):
+        box((d * 2.75, 4.35 + i * 0.28, 2.38), (1.5, 0.28, 0.03), mat("terpal", ((0.75, 0.13, 0.1), (0.92, 0.9, 0.84))[i % 2], 0.8, 0.1, 40), (0, d * 0.28, 0), bevel=0)
+        cloth((d * 2.03, 4.35 + i * 0.28, 2.19), 0.28, 0.2, mat("terpal2", ((0.75, 0.13, 0.1), (0.92, 0.9, 0.84))[i % 2], 0.8, 0.1, 40), 0.5, 0.008, (0, 0, math.pi / 2))
+    for i in range(24):
+        cyl((-d * 2.35, 7.9 + i * 0.13, 0.5 + 0.03 * math.sin(i * 2.1)), 0.04, 1.05, bambu)
+    for i in range(22):
+        cyl((d * 2.3, 0.2 + i * 0.13, 0.5 + 0.03 * math.sin(i * 1.7)), 0.04, 1.05, bambu)
+    for z in (0.3, 0.8):
+        cyl((d * 2.26, 1.6, z), 0.025, 3.0, bambu, (math.pi / 2, 0, 0))
+    tiang(d * 2.2, 8.4)
+    tiang(-d * 2.2, 17.5)
+    for x, y, sc in ((-2.45, 2.6, 1.0), (-2.5, 4.1, 1.15), (-2.45, 6.6, 0.95), (2.45, 9.6, 1.1), (2.45, 13.0, 1.1), (-2.5, 12.0, 1.1)):
+        plant((d * x, y, 0), sc, 8)
+    for x, y, z, r, c in ((-5.6, 10.0, 3.9, 1.9, 1), (5.8, 8.6, 4.0, 2.0, 2), (5.4, 1.6, 2.7, 1.8, 3), (-5.2, 18.0, 4.2, 2.2, 4), (5.4, 16.0, 4.3, 2.1, 5), (-1.6, 34.0, 3.4, 2.8, 6), (2.4, 36.0, 3.6, 3.0, 7), (-5.8, 0.6, 2.8, 1.8, 8)):
+        rimbun((d * x, y, z), r, (0.13, 0.30, 0.07), c)
+    jemuran(-d * 2.7, 8.6, 2.0, 0.5, 0.7, (0.75, 0.25, 0.2))
+    jemuran(-d * 2.75, 9.4, 2.0, 0.5, 0.7, (0.86, 0.85, 0.8))
+    g = random.Random(6)
+    for i in range(110):
+        s = 0.006 + g.random() ** 2 * 0.02
+        ball((g.choice((-1, 1)) * g.uniform(1.0, 2.2), g.uniform(-2, 7), 0.0), (s, s * 1.3, s * 0.6), beton if i % 2 else tanah)
+    sun(tuple(math.radians(a) for a in rot), kuat, warna)
+    camera(loc, target, lens, blur, focus)
+
+
+def jalan_air():
+    _jalan("air")
+
+
+def jalan_air_dekat():
+    _jalan("air", loc=(0, -1.0, 0.75), target=(0, 6, 0.45), lens=30)
+
+
+def jalan_datang():
+    _jalan("kosong", balik=True)
+
+
+def jalan_lubang():
+    _jalan("lubang", "pagi")
+
+
+def jalan_lubang_sore():
+    _jalan("lubang")
+
+
+def jalan_tambal():
+    _jalan("tambal", "siang")
+
+
+def insert_genangan():
+    _jalan("air", loc=(0, -0.2, 1.5), target=(0, 1.98, 0.02), lens=33)
+
+
+def insert_lubang():
+    _jalan("lubang", "pagi", loc=(0, -0.2, 1.5), target=(0, 1.98, 0.02), lens=33)
+
+
+def _motor(cat, pita):
+    """Motor bebek dari depan, latar transparan; pengendara digambar terpisah di belakangnya."""
+    scene.render.film_transparent = True
+    world((0.9, 0.85, 0.8), 0.9)
+    bodi, garis = mat("cat motor", cat, 0.25, coat=1), mat("pita motor", pita, 0.3, coat=1)
+    karet, besi = mat("ban", (0.03, 0.03, 0.033), 0.8, 0.3, 40), mat("besi", (0.7, 0.7, 0.7), 0.25, metal=1)
+    hitam = mat("plastik", (0.05, 0.05, 0.055), 0.5)
+    cyl((0, 0, 0.28), 0.28, 0.1, karet, (0, math.pi / 2, 0), 0.035)
+    cyl((0, 0, 0.28), 0.17, 0.106, besi, (0, math.pi / 2, 0), 0.01)
+    ball((0, -0.02, 0.44), (0.085, 0.27, 0.17), bodi)
+    for s in (-1, 1):
+        cyl((s * 0.085, 0.03, 0.45), 0.02, 0.5, besi)
+        # sayap pelindung kaki
+        pts = [(0.03, -0.1, 0.96), (0.2, -0.04, 0.97), (0.29, 0.04, 0.78), (0.3, 0.1, 0.55), (0.22, 0.14, 0.33), (0.11, 0.1, 0.36), (0.09, -0.06, 0.6)]
+        me = bpy.data.meshes.new("sayap")
+        me.from_pydata([(s * x, y, z) for x, y, z in pts] + [(s * 0.16, -0.08, 0.66)], [], [(i, (i + 1) % 7, 7) for i in range(7)])
+        o = bpy.data.objects.new("sayap", me)
+        scene.collection.objects.link(o)
+        o.modifiers.new("s", "SOLIDIFY").thickness = 0.03
+        done(o, bodi)
+        tube([(s * 0.11, -0.125, 0.88), (s * 0.2, -0.115, 0.72), (s * 0.235, -0.03, 0.5)], 0.02, garis)
+        cyl((s * 0.27, 0.05, 1.03), 0.021, 0.18, hitam, (0, math.pi / 2, 0), 0.006)
+        cyl((s * 0.375, 0.05, 1.03), 0.03, 0.03, hitam, (0, math.pi / 2, 0), 0.008)
+        tube([(s * 0.23, 0.03, 1.05), (s * 0.27, 0.03, 1.16), (s * 0.33, 0.03, 1.24)], 0.009, hitam)
+        ball((s * 0.35, 0.02, 1.27), (0.075, 0.02, 0.05), hitam)
+        ball((s * 0.155, -0.1, 0.93), (0.045, 0.04, 0.03), mat("sein", (0.95, 0.4, 0.05), 0.2, coat=1))
+        tube([(s * 0.26, 0.0, 1.0), (s * 0.33, -0.05, 0.985), (s * 0.38, -0.05, 0.98)], 0.007, besi)
+    box((0, -0.06, 0.8), (0.16, 0.1, 0.34), bodi, (0.15, 0, 0), 0.03)
+    box((0, -0.115, 0.71), (0.2, 0.012, 0.075), hitam, (0.1, 0, 0), 0.004)
+    ball((0, 0.0, 1.04), (0.17, 0.12, 0.1), bodi)
+    ball((0, -0.085, 1.045), (0.1, 0.06, 0.065), besi)
+    lampu = mat("lampu", (1, 0.95, 0.8), 0.1, coat=1)
+    b = lampu.node_tree.nodes["Principled BSDF"]
+    b.inputs["Emission Color"].default_value, b.inputs["Emission Strength"].default_value = (1, 0.93, 0.72, 1), 1.1
+    ball((0, -0.11, 1.045), (0.082, 0.045, 0.052), lampu)
+    box((0, 0.6, 0.55), (0.24, 0.9, 0.22), hitam, bevel=0.05)
+    for s in (-1, 1):
+        cyl((s * 0.2, 0.45, 0.3), 0.022, 0.16, hitam, (0, math.pi / 2, 0))
+    sun((math.radians(52), 0, math.radians(-35)), 3.4, (1, 0.9, 0.78), 0.05)
+    light((1.6, -2.4, 1.8), (0, 0, 0.7), 40, 1.5, (0.8, 0.88, 1))
+    camera((0, -4, 1.25), (0, 0, 0.67), 94)
+
+
+def pegang_motor():
+    _motor((0.06, 0.36, 0.22), (0.95, 0.75, 0.1))
+
+
+def pegang_motor_raka():
+    _motor((0.86, 0.82, 0.74), (0.75, 0.1, 0.08))
+
+
+SCENES = {f.__name__: f for f in (jalan_air, jalan_air_dekat, jalan_datang, jalan_lubang, jalan_lubang_sore, jalan_tambal, insert_genangan, insert_lubang, pegang_motor, pegang_motor_raka, depan_siang, depan_sore, depan_sore_dekat, samping_sore, samping_sore_dekat, insert_kopi, pegang_koin, insert_telur1, insert_nasi0, pegang_telur, insert_surat, insert_chatibu1, insert_chatibu2, insert_riwayat, insert_chatteman, insert_chattunggu, insert_chatkabar, dinding_kos, warung_siang, warung_siang_dekat, warung_sore, warung_sore_dekat, seberang, malam_kosong, lapis_bangku0, lapis_bangku1, lapis_bangku2, pegang_bungkus, pegang_rokok, malam_dekat, insert_titipan, kampung_kiri, trotoar, tanah, lapis_meja, layar_mie, insert_foto, insert_kaleng3, insert_kaleng4, insert_kunci, insert_telur, insert_pigura, kampung, kampung_brosur, kampung_tiang, kampung_dekat, bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")

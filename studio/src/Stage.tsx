@@ -6,7 +6,7 @@ import { HANDS } from "./life";
 import { Hand, Puppet, type Lips, type Look, type Prop } from "./Puppet";
 import { placeAt, shut, stride, wave, type ItemKey } from "./pov";
 
-export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** tanpa bayangan di tanah */ noShadow?: boolean; /** hanya bayangan di kepala tokoh lain: redup dan tembus pandang; fade = [mulai, habis] memudar */ ghost?: Ghost };
+export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** tanpa bayangan di tanah */ noShadow?: boolean; /** hanya bayangan di kepala tokoh lain: redup dan tembus pandang; fade = [mulai, habis] memudar */ ghost?: Ghost; /** seluruh tokoh berpindah atau mendekat: geser (px layar) dan skala dari kaki */ move?: ItemKey[]; /** kendaraan di depan badan; ukuran dan titik tengah dalam satuan boneka 600x1400 */ front?: { file: string; w: number; h: number; x: number; y: number } };
 export type Ghost = { opacity: number; fade?: [number, number] };
 const ghostStyle = (g: Ghost | undefined, t: number, blur?: number): React.CSSProperties => {
   const filter = [blur ? `blur(${blur}px)` : "", g ? "grayscale(.6) brightness(.9) drop-shadow(0 0 26px rgba(190,215,255,.55))" : ""].filter(Boolean).join(" ") || undefined;
@@ -66,10 +66,13 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const lips = line?.lips?.[Math.max(0, Math.min(line.lips.length - 1, Math.round((t - line.start) * fps) + 2))];
   const width = (actor.height * 600) / 1400;
   const x = actor.x + (state.pose.x * width) / 600;
+  const move = actor.move ? placeAt(actor.move, t) : null;
+  const unit = width / 600;
   return (
-    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, ...ghostStyle(actor.ghost, t, actor.blur) }}>
-      {actor.noShadow ? null : <div style={{ position: "absolute", left: "4%", top: actor.name.endsWith("-duduk") ? "91.5%" : "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />}
+    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, transform: move ? `translate(${move.x}px, ${move.y}px) rotate(${move.r}deg) scale(${move.s})` : undefined, transformOrigin: "50% 97%", ...ghostStyle(actor.ghost, t, actor.blur) }}>
+      {actor.noShadow ? null : <div style={{ position: "absolute", left: "4%", top: actor.front ? `${((actor.front.y + actor.front.h * 0.4) / 14).toFixed(1)}%` : look.leg.foot[0][1] < 1300 ? "91.5%" : "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />}
       <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} />
+      {actor.front ? <Img src={staticFile(actor.front.file)} style={{ position: "absolute", left: (actor.front.x - actor.front.w / 2) * unit, top: (actor.front.y - actor.front.h / 2) * unit, width: actor.front.w * unit, height: actor.front.h * unit }} /> : null}
     </div>
   );
 };
