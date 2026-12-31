@@ -1,14 +1,18 @@
 import { AbsoluteFill, Audio, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { Gambar } from "./Gambar";
 import { LAYOUT } from "./layout";
 import { camera, easeInOut, type CameraMove } from "./motion";
-import { simulate, type Key, type State } from "./life";
-import { Puppet, type Lips, type Look, type Prop } from "./Puppet";
+import { HANDS, simulate, type Key, type State } from "./life";
+import { Arm, Puppet, type Lips, type Look, type Prop } from "./Puppet";
 
 export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** duduk menghadap penonton */ sit?: boolean;
   /** muncul mendadak dari luar layar (geser x, y dalam px) dengan pantulan kecil, lalu bisa pergi lagi */ pop?: { at: number; from: [number, number]; leave?: number }; /** tergantung terbalik */ upside?: boolean; /** air mata mengalir */ cry?: boolean;
+  /** gelap terang tokoh ini saja (1 = asli) */ shade?: number; /** cahaya tepi: geser x, y, warna */ rim?: [number, number, string];
+  /** mendekat dengan lompatan: tiap lompatan mengubah besar (dari kaki) dan posisi sambil terangkat */ hops?: { at: number; seconds: number; scale: number; dx: number; dy: number; lift: number }[];
   /** tokoh menua: rupa berganti mulai `from`, dan kepala makin menunduk (`droop`) */ ages?: { from: number; look: string; droop?: number }[] };
 /** gambar tambahan yang bisa melintas; `clipTop` hanya menampilkan bagian bawahnya (meja di depan tokoh) */
-export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number };
+export type Layer = { file: string; box: [number, number, number, number]; shift?: { at: number; seconds: number; from: number; to: number; /** 1 = laju tetap */ power?: number }; streak?: number; front?: boolean; clipTop?: number; blur?: number; /** muncul dan hilang pada detik ini */ show?: [number, number] };
+type Track = [t: number, x: number, y: number][];
 /** Layar HP penuh. Pesan muncul pada `at`; `ticks` 1 = terkirim saja, 2 = diterima; `typing` = sedang diketik sampai `at`. */
 export type Chat = { name: string; day: string; items: { text: string; me: boolean; at: number; time: string; ticks?: 1 | 2; typing?: number; /** kapan centangnya jadi biru */ read?: number; day?: string }[]; focus?: { at: number; seconds: number; zoom: number; origin: [number, number] };
   /** gambar profil */ avatar?: string; /** lawan bicara "sedang mengetik..." */ status?: { from: number; to: number }[]; /** HP bergetar pada detik ini */ buzz?: number[]; /** atas dan tinggi HP, serta ukuran huruf pesan */ size?: [number, number, number]; /** menggelapkan latar di belakang HP, 0..1 */ dim?: number };
@@ -18,7 +22,11 @@ export type StageShot = {
   start: number; end: number; plate: string; zoom: number; at: [number, number]; blur?: number; tint?: string;
   move: CameraMove; /** kamera bebas: skala dan geser dari awal ke akhir shot */ path?: { from: [number, number, number]; to: [number, number, number] }; actors: Actor[];
   layers?: Layer[]; /** latar ikut kamera penuh, supaya tokoh tetap menempel pada kursi */ lock?: boolean; /** uap: x, y */ steam?: [number, number][];
-  /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat;
+  /** hujan di depan tokoh, 0..1 */ rain?: number; chat?: Chat; /** daun jatuh */ leaves?: number; /** kabut bergerak di atas tanah, 0..1 */ mist?: number;
+  /** sorot senter: titik lampu, ujung sorot (boleh bergerak), lebar ujung */ beam?: { from: Track; to: Track; width: number; power: number; at: number; until: number }[];
+  /** lengan tokoh dari luar layar: bahu dan sasaran dalam px, besar */ reach?: { look: string; side: "left" | "right"; shoulder: [number, number]; keys: Track; scale: number; hand: string; wrist?: number }[];
+  /** balon pikiran berisi gambar */ bubble?: { at: number; until: number; box: [number, number, number, number]; tail: [number, number]; file: string; fill?: string }[];
+  /** jarum detik: pusat dan panjang */ second?: { center: [number, number]; length: number }; /** guncangan: mulai, lama, kuat */ shake?: [number, number, number];
   /** embusan angin dari satu titik ke titik lain (px layar), misalnya pengering rambut */ air?: { at: [number, number]; to: [number, number]; from: number; until: number }[];
   /** latar melaju ke arah penonton tanpa putus: putaran per detik */ rush?: number;
   /** layar terbagi: shot kedua masuk dari kanan mulai `from` */ split?: { shot: StageShot; from: number };
@@ -33,7 +41,7 @@ export type StageProps = {
   sfx: { file: string; at: number; volume: number }[]; music: string;
   /** musik maju ke depan: dari, sampai, keras */ swell?: [number, number, number];
   titles?: { text: string; from: number; to: number; /** kiri, atas, lebar, ukuran huruf */ box?: [number, number, number, number]; color?: string }[];
-  /** dua pilihan: tombol muncul, hitung mundur sampai `pick`, lalu yang dipilih menyala */ choices?: { from: number; pick: number; until: number; options: [string, string]; chosen: 0 | 1 }[];
+  /** dua pilihan: tombol muncul, hitung mundur sampai `pick`, lalu yang dipilih menyala */ choices?: { from: number; pick: number; until: number; options: [string, string]; chosen: 0 | 1; top?: number }[];
   /** potong ke hitam mulai detik ini */ blackFrom?: number;
   /** kartu penutup bersambung */ next?: { from: number; title: string; text: string };
 };
@@ -70,10 +78,15 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const since = actor.pop ? t - actor.pop.at : 1;
   const away = !actor.pop ? 0 : since < 0 ? 1 : actor.pop.leave !== undefined && t >= actor.pop.leave ? Math.min(1, ((t - actor.pop.leave) / 0.22) ** 2) : Math.exp(-since * 13) * Math.cos(since * 17);
   const move = actor.pop ? `translate(${actor.pop.from[0] * away}px, ${actor.pop.from[1] * away}px)` : "";
+  const jump = (actor.hops ?? []).reduce((now, h) => {
+    const p = Math.max(0, Math.min(1, (t - h.at) / h.seconds)), e = easeInOut(p);
+    return { scale: now.scale + (h.scale - now.scale) * e, dx: now.dx + h.dx * e, dy: now.dy + h.dy * e, lift: now.lift + Math.sin(p * Math.PI) * h.lift };
+  }, { scale: 1, dx: 0, dy: 0, lift: 0 });
+  const filters = [actor.blur ? `blur(${actor.blur}px)` : "", actor.shade !== undefined ? `brightness(${actor.shade})` : "", actor.rim ? `drop-shadow(${actor.rim[0]}px ${actor.rim[1]}px 0 ${actor.rim[2]})` : ""].filter(Boolean).join(" ");
   const x = actor.x + (state.pose.x * width) / 600;
   return (
-    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined, transform: actor.pop || actor.upside ? `${move}${actor.upside ? " rotate(180deg)" : ""}` : undefined }}>
-      <div style={{ position: "absolute", left: "4%", top: "95.5%", display: actor.sit || actor.upside ? "none" : undefined, width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
+    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: filters || undefined, transformOrigin: actor.hops ? "50% 88%" : undefined, transform: actor.hops ? `translate(${jump.dx}px, ${jump.dy - jump.lift}px) scale(${jump.scale})` : actor.pop || actor.upside ? `${move}${actor.upside ? " rotate(180deg)" : ""}` : undefined }}>
+      <div style={{ position: "absolute", left: "4%", top: `${((look.wrapped ? 1186 : look.leg.foot[0][1] - 12) / 1400) * 100}%`, display: actor.sit || actor.upside ? "none" : undefined, width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />
       <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} sit={actor.sit} cry={actor.cry} />
     </div>
   );
@@ -92,12 +105,13 @@ const LayerView = ({ layer }: { layer: Layer }) => {
   const go = (at: number) => { const p = s ? Math.max(0, Math.min(1, (at - s.at) / s.seconds)) : 0; return s ? s.from + (s.to - s.from) * p ** (s.power ?? 1.6) : 0; };
   const speed = Math.abs(go(t) - go(t - 1 / fps));
   const blur = Math.min(40, speed * (layer.streak ?? 0));
+  if (layer.show && (t < layer.show[0] || t >= layer.show[1])) return null;
   const id = `lapis-${layer.file.replace(/[^a-z0-9]/gi, "")}`;
   return (
     <svg style={{ position: "absolute", inset: 0, overflow: "visible" }} width={1080} height={1920}>
       <filter id={id} x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation={`${blur} 0`} /></filter>
-      <image href={staticFile(layer.file)} x={x + go(t)} y={y} width={width} height={height} preserveAspectRatio="none" filter={blur > 0.5 ? `url(#${id})` : undefined}
-        style={layer.clipTop === undefined ? undefined : { clipPath: `inset(${layer.clipTop}px 0 0 0)` }} />
+      <Gambar href={staticFile(layer.file)} x={x + go(t)} y={y} width={width} height={height} preserveAspectRatio="none" filter={blur > 0.5 ? `url(#${id})` : undefined}
+        style={{ clipPath: layer.clipTop === undefined ? undefined : `inset(${layer.clipTop}px 0 0 0)`, filter: layer.blur ? `blur(${layer.blur}px)` : undefined }} />
     </svg>
   );
 };
@@ -125,6 +139,108 @@ const Rain = ({ amount }: { amount: number }) => {
       })}
     </svg>
   );
+};
+
+const along = (track: Track, t: number): [number, number] => {
+  let [, x, y] = track[0];
+  track.slice(1).forEach(([at, nx, ny], i) => {
+    const from = track[i][0];
+    const p = easeInOut((t - from) / Math.max(0.01, at - from));
+    [x, y] = [x + (nx - x) * p, y + (ny - y) * p];
+  });
+  return [x, y];
+};
+
+/** Daun jatuh sambil berayun. */
+const Leaves = ({ count }: { count: number }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  return (
+    <svg width={1080} height={1920} style={{ position: "absolute", inset: 0 }}>
+      {Array.from({ length: count }, (_, i) => {
+        const r = (k: number) => Math.abs(Math.sin((i + 1) * k) * 43758.5453) % 1;
+        const p = (t * (0.13 + r(3.1) * 0.08) + r(7.7)) % 1;
+        const x = 80 + r(12.3) * 920 + Math.sin(t * 1.6 + i * 2) * 46;
+        const size = 13 + r(5.9) * 13;
+        return <g key={i} transform={`translate(${x} ${p * 1900 - 60}) rotate(${Math.sin(t * 1.9 + i) * 55 + i * 40}) scale(1 ${0.45 + 0.4 * Math.abs(Math.cos(t * 2.3 + i))})`}>
+          <path d={`M${-size} 0 Q0 ${-size * 0.72} ${size} 0 Q0 ${size * 0.72} ${-size} 0Z`} fill={i % 2 ? "#3c5a2b" : "#5b5f2a"} /><path d={`M${-size} 0 H${size}`} stroke="#1e3018" strokeWidth={1.6} /></g>;
+      })}
+    </svg>
+  );
+};
+
+const Mist = ({ amount }: { amount: number }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  return <>{[0, 1, 2].map((i) => (
+    <div key={i} style={{ position: "absolute", left: -500 + ((t * (18 + i * 9) + i * 520) % 900) - 200, top: 1180 + i * 150, width: 1500, height: 300, borderRadius: "50%", background: "radial-gradient(closest-side, rgba(150,175,225,.55), rgba(150,175,225,0))", opacity: amount }} />
+  ))}</>;
+};
+
+/** Kerucut cahaya senter dan lingkaran terang di ujungnya. */
+const Beam = ({ beam, id }: { beam: NonNullable<StageShot["beam"]>[number]; id: string }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  if (t < beam.at || t >= beam.until) return null;
+  const [x, y] = along(beam.from, t), [tx, ty] = along(beam.to, t);
+  const a = Math.atan2(ty - y, tx - x), w = beam.width / 2;
+  const [nx, ny] = [-Math.sin(a), Math.cos(a)];
+  const [k, on] = [18, beam.power * Math.min(1, (t - beam.at) / 0.07)];
+  return (
+    <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, overflow: "visible", mixBlendMode: "screen" }}>
+      <defs>
+        <linearGradient id={`${id}-k`} gradientUnits="userSpaceOnUse" x1={x} y1={y} x2={tx} y2={ty}><stop offset="0" stopColor="#fff1c4" stopOpacity={0.62 * on} /><stop offset="1" stopColor="#ffe7ab" stopOpacity={0.1 * on} /></linearGradient>
+        <radialGradient id={`${id}-l`}><stop offset="0" stopColor="#fff4d2" stopOpacity={0.6 * on} /><stop offset=".62" stopColor="#ffe9b4" stopOpacity={0.34 * on} /><stop offset="1" stopColor="#ffe9b4" stopOpacity="0" /></radialGradient>
+        <filter id={`${id}-b`}><feGaussianBlur stdDeviation="16" /></filter>
+      </defs>
+      <path filter={`url(#${id}-b)`} fill={`url(#${id}-k)`} d={`M${x + nx * k} ${y + ny * k} L${tx + nx * w} ${ty + ny * w} L${tx - nx * w} ${ty - ny * w} L${x - nx * k} ${y - ny * k}Z`} />
+      <circle cx={tx} cy={ty} r={w * 1.25} fill={`url(#${id}-l)`} />
+    </svg>
+  );
+};
+
+const Reach = ({ reach, look }: { reach: NonNullable<StageShot["reach"]>[number]; look: Look }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const [x, y] = along(reach.keys, t);
+  const k = reach.scale;
+  return (
+    <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, overflow: "visible", filter: "drop-shadow(16px 26px 18px rgba(0,0,0,.45))" }}>
+      <defs dangerouslySetInnerHTML={{ __html: look.defs }} />
+      <g transform={`scale(${k})`}><Arm look={look} side={reach.side} shoulder={[reach.shoulder[0] / k, reach.shoulder[1] / k]} target={[x / k, y / k]} shape={HANDS[reach.hand]} wrist={reach.wrist ?? 0} /></g>
+    </svg>
+  );
+};
+
+const Bubble = ({ bubble }: { bubble: NonNullable<StageShot["bubble"]>[number] }) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  if (t < bubble.at || t >= bubble.until) return null;
+  const d = t - bubble.at;
+  const pop = Math.min(1, d / 0.1) * (1 + 0.16 * Math.exp(-d * 9) * Math.cos(d * 24));
+  const [x, y, w, h] = bubble.box;
+  const [cx, cy] = [x + w / 2, y + h / 2];
+  const [tx, ty] = bubble.tail;
+  return (
+    <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, overflow: "visible", filter: "drop-shadow(0 10px 14px rgba(0,0,0,.35))" }}>
+      <g fill={bubble.fill ?? "#fffdf6"} stroke="#14151f" strokeWidth={8}>
+        {[0.35, 0.72].map((p, i) => <circle key={p} cx={tx + (cx - tx) * p * 0.62} cy={ty + (y + h - ty) * p} r={13 + i * 11} opacity={Math.min(1, d / 0.08 - i * 0.4)} />)}
+        <g transform={`translate(${cx} ${cy}) scale(${pop}) translate(${-cx} ${-cy})`}>
+          <ellipse cx={cx} cy={cy} rx={w / 2} ry={h / 2} />
+          <Gambar href={staticFile(bubble.file)} x={cx - h * 0.62} y={cy - h * 0.62} width={h * 1.24} height={h * 1.24} />
+        </g>
+      </g>
+    </svg>
+  );
+};
+
+/** Jarum detik yang berdetak. */
+const Second = ({ center: [x, y], length }: NonNullable<StageShot["second"]>) => {
+  const { fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps + 0.4;
+  const a = (Math.floor(t) + easeInOut(Math.min(1, (t % 1) / 0.12))) * 6 + 48;
+  return <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, overflow: "visible", filter: "drop-shadow(5px 8px 4px rgba(0,0,0,.35))" }}>
+    <g transform={`translate(${x} ${y}) rotate(${a})`}><path d={`M-4 ${length * 0.2} L-2.5 ${-length} H2.5 L4 ${length * 0.2}Z`} fill="#c22f22" /><circle r={13} fill="#c22f22" /></g></svg>;
 };
 
 const Air = ({ air }: { air: NonNullable<StageShot["air"]>[number] }) => {
@@ -212,7 +328,11 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
     const [a, b] = [shot.path.from, shot.path.to];
     [base.scale, base.x, base.y] = [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * e);
   }
-  const cam = base;
+  const cam = { ...base };
+  if (shot.shake) {
+    const [at, long, amp] = shot.shake, d = (t - at) / long;
+    if (d >= 0 && d < 1) { const k = amp * (1 - d) ** 2; cam.x += Math.sin(d * 34) * k; cam.y += Math.cos(d * 27) * k * 0.7; }
+  }
   const door = shot.door;
   const step = door ? Math.max(0, Math.min(door.files.length - 1, Math.floor(easeInOut(Math.max(0, Math.min(1, (t - door.at) / door.seconds))) * (door.files.length - 1) + 0.5))) : 0;
   return (
@@ -229,6 +349,7 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
         {shot.tint ? <AbsoluteFill style={{ background: shot.tint, mixBlendMode: "soft-light" }} /> : null}
       </AbsoluteFill>
       <AbsoluteFill style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }}>
+        {shot.second ? <Second {...shot.second} /> : null}
         {shot.layers?.filter((l) => !l.front).map((l, i) => <LayerView key={i} layer={l} />)}
         {shot.actors.map((a) => {
           if (!a.inside || !door) return <Performer key={a.name} actor={a} props={props} />;
@@ -240,6 +361,11 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
           );
         })}
         {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} />)}
+        {shot.reach?.map((r, i) => <Reach key={i} reach={r} look={props.looks[r.look]} />)}
+        {shot.mist ? <Mist amount={shot.mist} /> : null}
+        {shot.leaves ? <Leaves count={shot.leaves} /> : null}
+        {shot.beam?.map((b, i) => <Beam key={i} beam={b} id={`senter-${Math.round(shot.start * 30)}-${i}`} />)}
+        {shot.bubble?.map((b, i) => <Bubble key={i} bubble={b} />)}
         {shot.air?.map((a, i) => <Air key={i} air={a} />)}
         {shot.rain ? <Rain amount={shot.rain} /> : null}
         {shot.steam?.map(([x, y], i) => <Steam key={i} x={x} y={y} />)}
@@ -315,7 +441,7 @@ const ChoiceView = ({ choice }: { choice: NonNullable<StageProps["choices"]>[num
   const left = 1 - interpolate(t, [choice.from + 0.5, choice.pick], [0, 1], clamp);
   const picked = t >= choice.pick;
   return (
-    <div style={{ position: "absolute", left: 120, top: 800, width: 780 }}>
+    <div style={{ position: "absolute", left: 120, top: choice.top ?? 800, width: 780 }}>
       {choice.options.map((text, i) => {
         const p = easeInOut((t - choice.from - i * 0.15) / 0.25);
         const mine = i === choice.chosen;
@@ -369,7 +495,7 @@ export const Stage = (props: StageProps) => {
       ) : null}
       {props.blackFrom !== undefined && t >= props.blackFrom ? <AbsoluteFill style={{ background: "#000" }} /> : null}
       {props.fadeFrom !== undefined ? <AbsoluteFill style={{ background: "#000", opacity: interpolate(t, [props.fadeFrom, props.duration - 0.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }} /> : null}
-      {props.lines.map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
+      {props.lines.filter((l) => l.vo).map((l) => <Sequence key={l.vo} from={Math.round(l.start * fps)}><Audio src={staticFile(l.vo)} /></Sequence>)}
       {props.sfx.map((s, i) => <Sequence key={i} from={Math.round(s.at * fps)}><Audio src={staticFile(s.file)} volume={s.volume} /></Sequence>)}
       {props.music ? <Audio src={staticFile(props.music)} volume={(f) => {
         const near = Math.min(...props.lines.map((l) => Math.max(l.start - f / fps, f / fps - l.start - l.env.length / fps, 0)), 9);

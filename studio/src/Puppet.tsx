@@ -1,4 +1,5 @@
 import { staticFile, useVideoConfig } from "remotion";
+import { Gambar } from "./Gambar";
 import { HANDS, type State } from "./life";
 import { elbow, limb, type Face, type Point } from "./rig";
 
@@ -10,15 +11,15 @@ export type Look = {
   /** tambahan bukaan mata; Gion 0 karena selalu mengantuk */ awake?: number;
   skin: string; skinDark: string; lidColor: string; lash: string; iris: string; browColor: string; lip: string;
   eyes: { left: Point; right: Point; rx: number; ry: number }; brow: { dy: number; length: number; width: number };
-  nose: string; /** tinggi poros hidung saat menoleh; isi dengan y hidung supaya bergeser searah mulut */ nosePivot?: number; mouth: { at: Point; width: number };
+  nose: string; /** tinggi poros hidung saat menoleh; isi dengan y hidung supaya bergeser searah mulut */ nosePivot?: number; mouth: { at: Point; width: number; /** satu gigi atas ompong */ gap?: boolean };
   arm: { left: Point; right: Point; upper: number; lower: number; width: number; sleeve: string; sleeveDark: string; cuff: string; sleeveTo: number };
-  /** seberapa bebas rambut depan mengayun, 0..1 */ loose: number;
+  /** seberapa bebas rambut depan mengayun, 0..1 */ loose: number; /** badan terbungkus kain: kaki dan lengan tidak digambar */ wrapped?: boolean;
   /** kumis ikut bentuk dan gerak bibir */ moustache?: { color: string; light: string; width: number };
   /** garis mata (keriput) yang ikut menoleh, digambar dengan mata di 0,0 */ eyeMarks?: { left: string; right: string };
   /** kacamata mengikuti arah kepala */ glasses?: { color: string; lens: string; rx: number; ry: number; chain?: string };
   /** tas: tali diam di bahu, kantong mengayun dari pivot */ bag?: { strap: string; body: string; pivot: Point };
   /** kaki bersendi; sepatu digambar dengan mata kaki di 0,0 */
-  leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; /** alas kaki kedua bila berbeda sebelah */ shoeOther?: string; skirt?: boolean };
+  leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; /** alas kaki kedua bila berbeda sebelah */ shoeOther?: string; skirt?: boolean; /** kain sampai betis (sarung, jarik, daster): digambar di atas kaki saat berdiri */ cloth?: string };
 };
 export type Prop = { file: string; hand: "left" | "right"; width: number; height: number; dx: number; dy: number; rotate: number; /** ganti gambar pada detik tertentu */ swap?: { at: number; file: string }[]; /** bergetar seperti HP */ buzz?: number[] };
 /** bukaan, lebar, gigi (0..1) */
@@ -63,7 +64,7 @@ const Hand = ({ look, shape, flip }: { look: Look; shape: number[]; flip: 1 | -1
 const ease = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
 /** Lengan sebagai satu bentuk lunak yang mengecil ke pergelangan: tanpa engsel dan tanpa garis tepi di bahu. */
-const Arm = ({ look, side, target, shape, wrist, shoulder, prop }: { look: Look; side: "left" | "right"; target: Point; shape: number[]; wrist: number; shoulder: Point; prop?: Prop }) => {
+export const Arm = ({ look, side, target, shape, wrist, shoulder, prop }: { look: Look; side: "left" | "right"; target: Point; shape: number[]; wrist: number; shoulder: Point; prop?: Prop }) => {
   const { arm } = look;
   const { elbow: e, hand: h } = limb(shoulder, target, arm.upper, arm.lower, side === "left" ? -1 : 1);
   const s = shoulder;
@@ -99,7 +100,7 @@ const Arm = ({ look, side, target, shape, wrist, shoulder, prop }: { look: Look;
       {run(Math.min(1, arm.sleeveTo), 2, (t) => skin(t) + 4, look.skinDark)}
       {run(Math.min(1, arm.sleeveTo) - 0.2, 2, skin, look.skin)}
       {prop ? (
-        <image href={staticFile(prop.file)} x={h[0] - prop.width / 2 + prop.dx} y={h[1] - prop.height / 2 + prop.dy} width={prop.width} height={prop.height}
+        <Gambar href={staticFile(prop.file)} x={h[0] - prop.width / 2 + prop.dx} y={h[1] - prop.height / 2 + prop.dy} width={prop.width} height={prop.height}
           transform={`rotate(${prop.rotate + wrist} ${h[0]} ${h[1]})`} />
       ) : null}
       <g transform={`translate(${h[0]} ${h[1]}) rotate(${angle + Math.max(-32, Math.min(32, wrist))}) scale(0.94)`}><Hand look={look} shape={shape} flip={side === "left" ? 1 : -1} /></g>
@@ -110,8 +111,32 @@ const Arm = ({ look, side, target, shape, wrist, shoulder, prop }: { look: Look;
   );
 };
 
+/** Kaki berkain: betis dan sandal bergerak di bawah kain, kain ikut condong ke kaki yang melangkah. */
+const ClothLegs = ({ look, hipShift, feet, bob, turn }: { look: Look; hipShift: number; feet: [Point, Point]; bob: number; turn: number }) => {
+  const { leg } = look;
+  const spread = (feet[0][0] + feet[1][0]) / 2;
+  return (
+    <g>
+      {([0, 1] as const).map((i) => {
+        const side = i === 0 ? -1 : 1;
+        const facing = Math.abs(turn) > 0.45 ? Math.sign(turn) : side;
+        const ankle: Point = [leg.foot[i][0] + feet[i][0], leg.foot[i][1] + feet[i][1]];
+        const up: Point = [leg.foot[i][0] + feet[i][0] * 0.4, leg.foot[i][1] - 170];
+        return (
+          <g key={i}>
+            <g transform={`translate(${ankle[0]} ${ankle[1]}) scale(${facing} 1)`}><Svg html={i ? leg.shoeOther ?? leg.shoe : leg.shoe} /></g>
+            <Line points={[up, at(ankle, up, 0.12)]} color={look.skinDark} width={46} /><Line points={[up, at(ankle, up, 0.14)]} color={look.skin} width={36} />
+          </g>
+        );
+      })}
+      <g transform={`translate(${hipShift} ${-bob}) translate(300 ${leg.hip[0][1]}) skewX(${-spread * 0.12}) translate(-300 ${-leg.hip[0][1]})`}><Svg html={leg.cloth!} /></g>
+    </g>
+  );
+};
+
 const Legs = ({ look, hipShift, feet, bob, turn }: { look: Look; hipShift: number; feet: [Point, Point]; bob: number; turn: number }) => {
   const { leg } = look;
+  if (leg.cloth) return <ClothLegs look={look} hipShift={hipShift} feet={feet} bob={bob} turn={turn} />;
   return (
     <g>
       {([0, 1] as const).map((i) => {
@@ -215,6 +240,7 @@ const Mouth = ({ look, face, lips, center, squeeze }: { look: Look; face: Face; 
       <g clipPath={`url(#${id})`}>
         <ellipse cx={x} cy={y + h + 7} rx={w * 0.74} ry={h * 0.46} fill="#cf5f52" />
         <rect x={x - w * 0.85} y={y - 34} width={w * 1.7} height={(30 + Math.min(9, h * 0.22)) * teeth + 6} rx="6" fill="#fff6ea" opacity={teeth > 0.15 ? 1 : 0} />
+        {look.mouth.gap && teeth > 0.15 ? <rect x={x + w * 0.08} y={y - 34} width={w * 0.3} height={(30 + Math.min(9, h * 0.22)) * teeth + 7} rx="4" fill="#54180f" /> : null}
       </g>
     </g>
   );
@@ -277,7 +303,7 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
   return (
     <svg viewBox="0 0 600 1400" width="100%" height="100%" style={{ overflow: "visible", position: "absolute", inset: 0 }}>
       <defs dangerouslySetInnerHTML={{ __html: look.defs }} />
-      {sit ? null : <Legs look={look} hipShift={pose.hip} feet={state.feet} bob={state.bob} turn={turn} />}
+      {sit || look.wrapped ? null : <Legs look={look} hipShift={pose.hip} feet={state.feet} bob={state.bob} turn={turn} />}
       <g transform={`translate(${pose.hip} ${lift}) rotate(${pose.lean} 300 980)`}>
         <g transform={`translate(${300 + chest * 6} 600) skewX(${state.hem * 0.8}) scale(${narrow * 0.5 + 0.5} 1) translate(-300 -600)`}><Svg html={look.back} /></g>
         <g transform={`translate(${chest * 9} ${-pose.shrug * 8})`}><Svg html={look.neck} /></g>
@@ -326,8 +352,8 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
           <Svg html={look.bag.strap} /><g transform={`rotate(${state.bag} ${look.bag.pivot[0]} ${look.bag.pivot[1]})`}><Svg html={look.bag.body} /></g></g> : null}
         {/* paha di atas ujung baju, di bawah lengan */}
         {sit ? <g transform={`translate(0 ${-lift})`}><Lap look={look} feet={state.feet} /></g> : null}
-        <Arm look={look} side="left" target={pose.left} shape={held("left") ? HANDS.pegang : state.handL} wrist={pose.wristL} shoulder={shoulder(look.arm.left)} prop={held("left")} />
-        <Arm look={look} side="right" target={pose.right} shape={held("right") ? HANDS.pegang : state.handR} wrist={pose.wristR} shoulder={shoulder(look.arm.right)} prop={held("right")} />
+        {look.wrapped ? null : <><Arm look={look} side="left" target={pose.left} shape={held("left") ? HANDS.pegang : state.handL} wrist={pose.wristL} shoulder={shoulder(look.arm.left)} prop={held("left")} />
+        <Arm look={look} side="right" target={pose.right} shape={held("right") ? HANDS.pegang : state.handR} wrist={pose.wristR} shoulder={shoulder(look.arm.right)} prop={held("right")} /></>}
       </g>
     </svg>
   );
