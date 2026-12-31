@@ -64,6 +64,13 @@ def gaps(x):
             run = 0
     return [g for g in found if g >= 0.1]
 
+def ending(x):
+    """Gerak nada kata terakhir dalam semiton; positif = naik seperti bertanya."""
+    f, _, _ = librosa.pyin(librosa.resample(x[-int(RATE * 0.6):], orig_sr=RATE, target_sr=16000), fmin=60, fmax=450, sr=16000, frame_length=1024, hop_length=160)
+    f = f[~np.isnan(f)][-32:]
+    k = len(f) // 3
+    return float(12 * np.log2(np.median(f[-k:]) / np.median(f[:k]))) if k >= 3 else 0.0
+
 def soften(x):
     x = librosa.effects.trim(x, top_db=38)[0].copy()
     n = int(RATE * 0.012)
@@ -83,7 +90,9 @@ def reference(name):
 
 def speak(name, text, direction="", gentle=False):
     wav, ref_text, tone = reference(name)
-    limit = len(plain(text)) * 0.085 + 0.6
+    limit = len(plain(text)) * cfg.get("pace", 0.085) + cfg.get("slack", 0.6)
+    limit += cfg.get("pause", 0) * len(re.findall(r"[.,?!]+\s", text))  # napas antarkalimat
+    floor = len(plain(text)) * cfg.get("min_pace", 0)  # lebih cepat dari ini = terburu-buru
     best = None
     for take in range(cfg["takes"] + (3 if gentle else 0)):
         torch.manual_seed(cfg["seed"] + take)
@@ -102,9 +111,12 @@ def speak(name, text, direction="", gentle=False):
             # lembut = mengalir: hening hanya di batas kalimat dan pendek, nada tidak naik-turun tajam, tidak terburu-buru
             pauses = gaps(x)
             score -= 0.25 * max(0, len(pauses) - len(re.findall(r"[.?!]+\s", text))) + 0.8 * sum(max(0, g - 0.35) for g in pauses) + 0.06 * max(0, span - 9) + 0.045 * max(0, min(span, 9) - 6) + 0.8 * max(0, len(plain(text)) * 0.095 - seconds)
+        # pilihan narator: tidak terburu-buru, dan nada turun di akhir kalimat
+        rise = ending(x) if cfg.get("fall") and not text.rstrip().endswith("?") else 0.0
+        score -= 0.3 * max(0, floor - seconds) + 0.06 * max(0, rise)
         if best is None or score > best[0]:
-            best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "rentang": round(span, 1), "lompat": round(broken, 1), "percobaan": take, "detik": round(seconds, 2)})
-        if not gentle and best[2]["cocok"] >= 0.95 and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 4 and best[2]["lompat"] <= 1.5 and 6.5 <= best[2]["rentang"] <= 14:
+            best = (score, x, {"terdengar": said, "cocok": round(match, 2), "indonesia": round(accent, 2), "selisih_nada": round(off, 1), "rentang": round(span, 1), "lompat": round(broken, 1), "percobaan": take, "detik": round(seconds, 2)}, rise)
+        if not gentle and best[3] <= 0.5 and best[2]["detik"] >= floor * 0.97 and best[2]["cocok"] >= cfg.get("match", 0.95) and best[2]["indonesia"] >= 0.75 and best[2]["selisih_nada"] <= 4 and best[2]["lompat"] <= 1.5 and 6.5 <= best[2]["rentang"] <= 14:
             break
     return best[1], best[2]
 

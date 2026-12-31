@@ -55,6 +55,7 @@ Jangan pernah menjalankan `orch approve` atas nama pemilik tanpa persetujuan yan
 - Satu arah cahaya utama per lokasi, bayangan lembut, bayangan kontak di bawah kaki dan benda.
 - Suasana lewat grading seluruh frame: siang biru-teal cerah; malam navy; momen drama hangat oranye-merah.
 - Ganti palet hanya bila cerita pindah tempat, waktu, atau suasana.
+- Jangan menaruh teks "Animasi dibuat dengan AI" di gambar (permintaan pemilik).
 - Vinyet tipis boleh. Kedipan atau kilat layar penuh tidak dipakai.
 
 ## Gerak (harus halus)
