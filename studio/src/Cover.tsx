@@ -7,7 +7,7 @@ export type CoverProps = {
   plate: string; zoom: number; at: [number, number]; blur: number; tint: string;
   looks: Record<string, Look>;
   /** dari belakang ke depan */
-  actors: { name: string; x: number; top: number; height: number; key: Omit<Key, "t">; lips?: Lips; props?: Prop[] }[];
+  actors: { name: string; x: number; top: number; height: number; key: Omit<Key, "t">; lips?: Lips; props?: Prop[]; /** bayangan di kepala tokoh lain: kepekatan 0-1 */ ghost?: number }[];
   series: string; badge: string; title: string[]; hook: string; note: string;
   /** SVG 1080x1920 di depan tokoh, misalnya rambut di tepi pandangan */ front?: string; /** ukuran huruf judul */ titleSize?: number;
 };
@@ -23,7 +23,7 @@ export const Cover = ({ plate, zoom, at, blur, tint, looks, actors, series, badg
       const width = (a.height * 600) / 1400;
       const state = simulate([{ t: 0, ...a.key }], 3, 30, looks[a.name].seed, () => 0).at(-1)!;
       return (
-        <div key={a.name} style={{ position: "absolute", left: a.x - width / 2, top: a.top, width, height: a.height, filter: "drop-shadow(0 0 5px #fff) drop-shadow(0 0 5px #fff) drop-shadow(0 18px 22px rgba(20,10,5,.45))" }}>
+        <div key={a.name} style={{ position: "absolute", left: a.x - width / 2, top: a.top, width, height: a.height, opacity: a.ghost, filter: (a.ghost ? "grayscale(.6) brightness(.95) " : "") + "drop-shadow(0 0 5px #fff) drop-shadow(0 0 5px #fff) drop-shadow(0 18px 22px rgba(20,10,5,.45))" }}>
           <Puppet look={looks[a.name]} state={state} lips={a.lips} breath={0.3} props={a.props} frame={0} />
         </div>
       );
