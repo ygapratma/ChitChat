@@ -6,9 +6,16 @@ import { HANDS } from "./life";
 import { Hand, Puppet, type Lips, type Look, type Prop } from "./Puppet";
 import { placeAt, shut, stride, wave, type ItemKey } from "./pov";
 
-export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** tanpa bayangan di tanah */ noShadow?: boolean };
+export type Actor = { name: string; x: number; top: number; height: number; keys: Key[]; props?: Prop[]; blur?: number; /** berdiri di balik pintu */ inside?: boolean; /** tanpa bayangan di tanah */ noShadow?: boolean; /** hanya bayangan di kepala tokoh lain: redup dan tembus pandang; fade = [mulai, habis] memudar */ ghost?: Ghost };
+export type Ghost = { opacity: number; fade?: [number, number] };
+const ghostStyle = (g: Ghost | undefined, t: number, blur?: number): React.CSSProperties => {
+  const filter = [blur ? `blur(${blur}px)` : "", g ? "grayscale(.6) brightness(.9) drop-shadow(0 0 26px rgba(190,215,255,.55))" : ""].filter(Boolean).join(" ") || undefined;
+  if (!g) return { filter };
+  const left = g.fade ? 1 - Math.min(1, Math.max(0, (t - g.fade[0]) / (g.fade[1] - g.fade[0]))) : 1;
+  return { filter, opacity: g.opacity * left };
+};
 /** Benda lepas di layar 1080x1920: gambar SVG (html, titik asal 0,0) atau berkas gambar (di tengah titik asal). */
-export type Item = { html?: string; file?: string; w?: number; h?: number; keys: ItemKey[]; /** di belakang tokoh */ back?: boolean };
+export type Item = { html?: string; file?: string; w?: number; h?: number; keys: ItemKey[]; /** di belakang tokoh */ back?: boolean; /** milik tokoh bayangan */ ghost?: Ghost };
 export type StageShot = {
   items?: Item[];
   /** hujan: kuat 0..1, dan rentang y tanah tempat percikan */ rain?: { k: number; ground: [number, number] };
@@ -60,7 +67,7 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const width = (actor.height * 600) / 1400;
   const x = actor.x + (state.pose.x * width) / 600;
   return (
-    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
+    <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, ...ghostStyle(actor.ghost, t, actor.blur) }}>
       {actor.noShadow ? null : <div style={{ position: "absolute", left: "4%", top: actor.name.endsWith("-duduk") ? "91.5%" : "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />}
       <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} />
     </div>
@@ -173,7 +180,7 @@ const Items = ({ items, t }: { items: Item[]; t: number }) => (
       const a = placeAt(it.keys, t);
       if (a.o <= 0) return null;
       const [w, h] = [it.w ?? 0, it.h ?? 0];
-      return <g key={i} opacity={a.o} transform={`translate(${a.x} ${a.y}) rotate(${a.r}) scale(${a.s})`}>
+      return <g key={i} opacity={a.o * (it.ghost?.opacity ?? 1)} style={it.ghost ? { filter: ghostStyle(it.ghost, t).filter } : undefined} transform={`translate(${a.x} ${a.y}) rotate(${a.r}) scale(${a.s})`}>
         {it.file ? <image href={staticFile(it.file)} x={-w / 2} y={-h / 2} width={w} height={h} /> : <g dangerouslySetInnerHTML={{ __html: it.html ?? "" }} />}
       </g>;
     })}
