@@ -1693,6 +1693,14 @@ def insert_chatteman():
     _hp("chatteman.png")
 
 
+def insert_chattunggu():
+    _hp("chattunggu.png")
+
+
+def insert_chatkabar():
+    _hp("chatkabar.png")
+
+
 def dinding_kos():
     """Dinding kamar dan paku gantungan, cahaya pagi dari jendela."""
     world((0.75, 0.8, 0.95), 0.35)
@@ -1724,7 +1732,7 @@ def insert_pigura():
     camera((0.03, -0.66, 0.3), (0.0, 0.08, 0.13), 44, 3.2, (0, 0.19, 0.16))
 
 
-SCENES = {f.__name__: f for f in (depan_siang, depan_sore, depan_sore_dekat, samping_sore, samping_sore_dekat, insert_kopi, pegang_koin, insert_telur1, insert_nasi0, pegang_telur, insert_surat, insert_chatibu1, insert_chatibu2, insert_riwayat, insert_chatteman, dinding_kos, warung_siang, warung_siang_dekat, warung_sore, warung_sore_dekat, seberang, malam_kosong, lapis_bangku0, lapis_bangku1, lapis_bangku2, pegang_bungkus, pegang_rokok, malam_dekat, insert_titipan, kampung_kiri, trotoar, tanah, lapis_meja, layar_mie, insert_foto, insert_kaleng3, insert_kaleng4, insert_kunci, insert_telur, insert_pigura, kampung, kampung_brosur, kampung_tiang, kampung_dekat, bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
+SCENES = {f.__name__: f for f in (depan_siang, depan_sore, depan_sore_dekat, samping_sore, samping_sore_dekat, insert_kopi, pegang_koin, insert_telur1, insert_nasi0, pegang_telur, insert_surat, insert_chatibu1, insert_chatibu2, insert_riwayat, insert_chatteman, insert_chattunggu, insert_chatkabar, dinding_kos, warung_siang, warung_siang_dekat, warung_sore, warung_sore_dekat, seberang, malam_kosong, lapis_bangku0, lapis_bangku1, lapis_bangku2, pegang_bungkus, pegang_rokok, malam_dekat, insert_titipan, kampung_kiri, trotoar, tanah, lapis_meja, layar_mie, insert_foto, insert_kaleng3, insert_kaleng4, insert_kunci, insert_telur, insert_pigura, kampung, kampung_brosur, kampung_tiang, kampung_dekat, bus, insert_darto, insert_ricecooker, insert_tiket, insert_iklan, insert_tawar, insert_tawar2, insert_cod, insert_amplop, insert_uang, insert_mamabus, pegang_ricecooker, pegang_amplop, puskes, puskes_turun, pasien_kompor, pasien_batuk, pasien_ayam, puskes_dapur, puskes_sepi, loket, insert_kulkas, insert_antre, insert_dering, insert_chat2, pegang_ayam1, pegang_pancibuka, insert_ayam1, insert_ayam2, pegang_ayam, pegang_bubur, insert_sop, insert_rendang, insert_bubur, insert_ketik, insert_panggilan, pegang_sop, pegang_rendang, pegang_tumpuk, pegang_panci, teras, kamar, dapur, insert_mi, insert_obat, insert_buku, insert_chat, insert_kontrol, insert_mentah, pegang_buku, pegang_pulpen, pegang_hp, pegang_sutil)}
 ANGLE = float(sys.argv[6]) if len(sys.argv) > 6 else 0.0
 teras(ANGLE) if NAME == "teras" else SCENES[NAME]()
 held = NAME.startswith("pegang_")

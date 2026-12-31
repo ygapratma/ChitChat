@@ -61,7 +61,7 @@ const Performer = ({ actor, props }: { actor: Actor; props: StageProps }) => {
   const x = actor.x + (state.pose.x * width) / 600;
   return (
     <div style={{ position: "absolute", left: x - width / 2, top: actor.top, width, height: actor.height, filter: actor.blur ? `blur(${actor.blur}px)` : undefined }}>
-      {actor.noShadow ? null : <div style={{ position: "absolute", left: "4%", top: "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />}
+      {actor.noShadow ? null : <div style={{ position: "absolute", left: "4%", top: actor.name.endsWith("-duduk") ? "91.5%" : "95.5%", width: "92%", height: "6%", borderRadius: "50%", background: "rgba(25,14,8,.5)", filter: "blur(12px)" }} />}
       <Puppet look={look} state={state} lips={lips} breath={(Math.sin(t * 1.7 + look.seed) + 1) / 3} props={actor.props} frame={frame} />
     </div>
   );
