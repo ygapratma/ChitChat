@@ -35,6 +35,20 @@ test("berjalan: kaki bergantian terangkat, lalu berhenti di lantai", () => {
 });
 
 test("tidak ada nilai rusak dan bentuk tangan lengkap", () => {
-  assert.ok(Object.values(HANDS).every((h) => h.length === 6));
+  assert.ok(Object.values(HANDS).every((h) => h.length === 7));
   assert.ok(!JSON.stringify(run([{ t: 0, mood: "panik" }, { t: 0.1, mood: "haru", turn: -1, nod: 1 }])).includes("null"));
+});
+
+test("lari: siku menekuk, lengan berlawanan dengan kaki, dan tangan kembali turun saat berhenti", () => {
+  const s = run([{ t: 0, turn: -0.7, pace: [2.5, 200, 120], arms: [44, 88] }, { t: 2, pace: [0, 0, 0], arms: [0, 0] }]);
+  const moving = s.slice(15, 55);
+  for (const q of moving) {
+    assert.ok(q.arms.weight > 0.95);
+    assert.ok(q.arms.left[1] > 60 && q.arms.right[1] > 60);
+  }
+  // menghadap kiri: kaki kiri di depan berarti x lebih kecil; saat itu lengan kanan yang maju
+  const ahead = moving.filter((q) => q.feet[0][0] < q.feet[1][0] - 120);
+  assert.ok(ahead.length > 5);
+  for (const q of ahead) assert.ok(q.arms.right[0] > q.arms.left[0]);
+  assert.ok(s[110].arms.weight < 0.02);
 });

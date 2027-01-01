@@ -411,6 +411,8 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
       <AbsoluteFill style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`, transformOrigin: "510px 850px" }}>
         {shot.second ? <Second {...shot.second} /> : null}
         {shot.layers?.filter((l) => !l.front).map((l, i) => <LayerView key={i} layer={l} />)}
+        {/* daun jatuh di belakang tokoh, supaya tidak pernah menempel di wajah */}
+        {shot.leaves ? <Leaves count={shot.leaves} /> : null}
         {shot.actors.map((a) => {
           if (!a.inside || !door) return <Performer key={a.name} actor={a} props={props} />;
           const [top, right, bottom] = [door.box[1], door.box[2], door.box[3]];
@@ -423,7 +425,6 @@ const ShotLayer = ({ shot, props }: { shot: StageShot; props: StageProps }) => {
         {shot.layers?.filter((l) => l.front).map((l, i) => <LayerView key={i} layer={l} />)}
         {shot.reach?.map((r, i) => <Reach key={i} reach={r} look={props.looks[r.look]} />)}
         {shot.mist ? <Mist amount={shot.mist} /> : null}
-        {shot.leaves ? <Leaves count={shot.leaves} /> : null}
         {shot.beam?.map((b, i) => <Beam key={i} beam={b} id={`senter-${Math.round(shot.start * 30)}-${i}`} />)}
         {shot.bubble?.map((b, i) => <Bubble key={i} bubble={b} />)}
         {shot.air?.map((a, i) => <Air key={i} air={a} />)}

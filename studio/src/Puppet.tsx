@@ -14,6 +14,9 @@ export type Look = {
   nose: string; /** tinggi poros hidung saat menoleh; isi dengan y hidung supaya bergeser searah mulut */ nosePivot?: number; mouth: { at: Point; width: number; /** satu gigi atas ompong */ gap?: boolean };
   arm: { left: Point; right: Point; upper: number; lower: number; width: number; sleeve: string; sleeveDark: string; cuff: string; sleeveTo: number };
   /** seberapa bebas rambut depan mengayun, 0..1 */ loose: number; /** badan terbungkus kain: kaki dan lengan tidak digambar */ wrapped?: boolean; /** letak keringat (x); bawaan di pelipis kiri */ sweatX?: number;
+  /** tanda di wajah (pipi, kerut, plester) pada titik `at`: ikut menoleh, mengangguk, alis, atau mulut */ marks?: { at: Point; html: string; depth?: number; follow?: "brow" | "mouth" | "cheek" }[];
+  /** id clipPath bentuk kepala, supaya tanda tidak keluar dari wajah */ faceClip?: string;
+  /** garis senyum dari sisi hidung ke luar sudut mulut; bentuknya dihitung dari mulut */ smileLines?: { color: string; width: number; opacity: number };
   /** kumis ikut bentuk dan gerak bibir */ moustache?: { color: string; light: string; width: number };
   /** garis mata (keriput) yang ikut menoleh, digambar dengan mata di 0,0 */ eyeMarks?: { left: string; right: string };
   /** kacamata mengikuti arah kepala */ glasses?: { color: string; lens: string; rx: number; ry: number; chain?: string };
@@ -21,7 +24,7 @@ export type Look = {
   /** kaki bersendi; sepatu digambar dengan mata kaki di 0,0 */
   leg: { hip: [Point, Point]; foot: [Point, Point]; width: number; color: string; shade: string; light: string; cuff?: string; shoe: string; /** alas kaki kedua bila berbeda sebelah */ shoeOther?: string; skirt?: boolean; /** kain sampai betis (sarung, jarik, daster): digambar di atas kaki saat berdiri */ cloth?: string };
 };
-export type Prop = { file: string; hand: "left" | "right"; width: number; height: number; dx: number; dy: number; rotate: number; /** ganti gambar pada detik tertentu */ swap?: { at: number; file: string }[]; /** bergetar seperti HP */ buzz?: number[] };
+export type Prop = { file: string; hand: "left" | "right"; width: number; height: number; dx: number; dy: number; rotate: number; /** hanya dipegang mulai/sampai detik ini, misalnya saat diserahkan */ from?: number; until?: number; /** ganti gambar pada detik tertentu */ swap?: { at: number; file: string }[]; /** bergetar seperti HP */ buzz?: number[] };
 /** bukaan, lebar, gigi (0..1) */
 export type Lips = [number, number, number];
 
@@ -34,7 +37,7 @@ const Line = ({ points, color, width, opacity }: { points: Point[]; color: strin
 
 /** Tangan dengan empat jari dan jempol; +x searah lengan bawah. */
 const Hand = ({ look, shape, flip }: { look: Look; shape: number[]; flip: 1 | -1 }) => {
-  const [a, b, c, d, spread, thumb] = shape;
+  const [a, b, c, d, spread, thumb, palm = 0] = shape;
   const lengths = [33, 37, 35, 28];
   const fingers = [a, b, c, d].map((curl, i) => {
     const row = (i - 1.5) * 12.5 * flip;
@@ -55,6 +58,10 @@ const Hand = ({ look, shape, flip }: { look: Look; shape: number[]; flip: 1 | -1
     <g>
       {fingers.map((f, i) => draw(f.points.slice(0, f.bend > 0.5 ? 2 : 3), 13.5, i))}
       <rect x="-14" y="-27" width="54" height="54" rx="22" fill={look.skin} />
+      {palm > 0.02 ? <g opacity={Math.min(1, palm)}>
+        <ellipse cx="16" cy="0" rx="21" ry="20" fill="#fff" opacity="0.2" />
+        <path d={`M30 ${-16 * flip} Q12 ${-10 * flip} 8 ${15 * flip} M33 ${3 * flip} Q20 ${1 * flip} 12 ${-9 * flip}`} fill="none" stroke={look.skinDark} strokeWidth="2.6" strokeLinecap="round" opacity="0.7" />
+        {fingers.map((f, i) => <path key={i} d={`M${f.points[0][0] + 6} ${f.points[0][1]} L${f.points[2][0]} ${f.points[2][1]}`} stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity="0.16" />)}</g> : null}
       {fingers.map((f, i) => (f.bend > 0.5 ? draw([f.points[1], f.points[2]], 12.5, i) : null))}
       {draw(thumbPoints, 15, "jempol")}
     </g>
@@ -64,14 +71,25 @@ const Hand = ({ look, shape, flip }: { look: Look; shape: number[]; flip: 1 | -1
 const ease = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
 /** Lengan sebagai satu bentuk lunak yang mengecil ke pergelangan: tanpa engsel dan tanpa garis tepi di bahu. */
-export const Arm = ({ look, side, target, shape, wrist, shoulder, prop }: { look: Look; side: "left" | "right"; target: Point; shape: number[]; wrist: number; shoulder: Point; prop?: Prop }) => {
+export const Arm = ({ look, side, target, shape, wrist, shoulder, prop, swing, flare = 0 }: { look: Look; side: "left" | "right"; target: Point; shape: number[]; wrist: number; shoulder: Point; prop?: Prop;
+  /** siku dibuka ke luar, 0..1 */ flare?: number;
+  /** ayunan dari bahu: bobot, sudut lengan atas, tekukan siku, arah hadap */ swing?: [number, number, number, 1 | -1] }) => {
   const { arm } = look;
-  const { elbow: e, hand: h } = limb(shoulder, target, arm.upper, arm.lower, side === "left" ? -1 : 1);
+  const close = limb(shoulder, target, arm.upper, arm.lower, side === "left" ? -1 : 1);
+  const wide = flare > 0.001 ? elbow(shoulder, target, arm.upper, arm.lower, side === "left" ? 1 : -1) : close;
+  const placed = { elbow: at(close.elbow, wide.elbow, flare), hand: at(close.hand, wide.hand, flare) };
+  const free = swing?.[0] ?? 0;
+  const [e, h] = free > 0.001 ? ((): [Point, Point] => {
+    const [, up, bend, way] = swing!;
+    const a = (up * Math.PI) / 180, b = ((up + bend) * Math.PI) / 180;
+    const el: Point = [shoulder[0] + way * Math.sin(a) * arm.upper, shoulder[1] + Math.cos(a) * arm.upper];
+    return [at(placed.elbow, el, free), at(placed.hand, [el[0] + way * Math.sin(b) * arm.lower, el[1] + Math.cos(b) * arm.lower], free)];
+  })() : [placed.elbow, placed.hand];
   const s = shoulder;
   const w = arm.width;
   const curve = (t: number): Point => {
     // 0 bahu, 1 siku, 2 pergelangan; sudut siku dibulatkan
-    const r = 0.52;
+    const r = 0.52 - 0.2 * free;
     if (t < 1 - r) return at(s, e, t);
     if (t > 1 + r) return at(e, h, t - 1);
     const u = (t - 1 + r) / (2 * r);
@@ -134,8 +152,10 @@ const ClothLegs = ({ look, hipShift, feet, bob, turn }: { look: Look; hipShift: 
   );
 };
 
-const Legs = ({ look, hipShift, feet, bob, turn }: { look: Look; hipShift: number; feet: [Point, Point]; bob: number; turn: number }) => {
+const Legs = ({ look, hipShift, feet, bob, turn, stepping }: { look: Look; hipShift: number; feet: [Point, Point]; bob: number; turn: number; stepping: number }) => {
   const { leg } = look;
+  // melangkah ke samping: kedua lutut menekuk ke arah jalan, bukan keluar
+  const aside = stepping * ease((Math.abs(turn) - 0.3) / 0.3);
   if (leg.cloth) return <ClothLegs look={look} hipShift={hipShift} feet={feet} bob={bob} turn={turn} />;
   return (
     <g>
@@ -143,7 +163,7 @@ const Legs = ({ look, hipShift, feet, bob, turn }: { look: Look; hipShift: numbe
         const hip: Point = [leg.hip[i][0] + hipShift, leg.hip[i][1] - bob];
         const ankle: Point = [leg.foot[i][0] + feet[i][0], leg.foot[i][1] + feet[i][1]];
         const half = (leg.foot[i][1] - leg.hip[i][1]) / 2 + 3;
-        const knee = elbow(hip, ankle, half, half, i === 0 ? 0.55 : -0.55).elbow;
+        const knee = elbow(hip, ankle, half, half, (i === 0 ? 0.55 : -0.55) * (1 - aside) - Math.sign(turn) * 0.95 * aside).elbow;
         const side = i === 0 ? -1 : 1;
         const facing = Math.abs(turn) > 0.45 ? Math.sign(turn) : side;
         return (
@@ -288,9 +308,9 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
   };
   const { fps } = useVideoConfig();
   const held = (hand: "left" | "right"): Prop | undefined => {
-    const p = props.find((x) => x.hand === hand);
-    if (!p?.swap && !p?.buzz) return p;
     const t = frame / fps;
+    const p = props.find((x) => x.hand === hand && t >= (x.from ?? -1) && t < (x.until ?? 1e9));
+    if (!p?.swap && !p?.buzz) return p;
     const file = (p.swap ?? []).reduce((now, s) => (t >= s.at ? s.file : now), p.file);
     const shake = (p.buzz ?? []).reduce((sum, at) => { const d = t - at; return sum + ((d > 0 && d < 0.22) || (d > 0.34 && d < 0.56) ? Math.sin(d * 150) * 9 : 0); }, 0);
     return { ...p, file, dx: p.dx + shake, rotate: p.rotate + shake * 0.5 };
@@ -298,13 +318,28 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
   const drop = (frame % 50) / 50;
   const narrow = Math.cos(chest * 0.55);
   const shoulder = (p: Point): Point => [300 + (p[0] - 300) * narrow + chest * 12, p[1] - pose.shrug * 24 - breath * 3];
-  const jaw = (lips ? lips[0] : face.mouth) * 5;
+  const open = lips ? lips[0] : face.mouth;
+  const jaw = open * 5;
   const lift = -breath * 5 - state.bob + (sit ? SIT : 0);
+  const way = turn < 0 ? -1 : 1;
+  const { weight } = state.arms;
+  /** 0 tampak depan .. 1 menyamping: kedua bahu merapat ke tengah */
+  const side3 = ease((Math.abs(turn) - 0.25) / 0.4);
+  const armOf = (side: "left" | "right") => {
+    const prop = held(side), r = side === "right";
+    const [up, bend] = state.arms[side];
+    const s = shoulder(look.arm[side]);
+    return <Arm key={side} look={look} side={side} target={r ? pose.right : pose.left} flare={state.flare} shape={prop ? HANDS.pegang : r ? state.handR : state.handL} wrist={r ? pose.wristR : pose.wristL} prop={prop}
+      shoulder={prop ? s : [s[0] + ((300 - s[0]) * 0.42 * side3 + way * up * 0.3) * weight, s[1] + 6 * side3 * weight]} swing={prop ? undefined : [weight, up, bend, way]} />;
+  };
+  /** lengan sisi jauh lewat di belakang badan saat berayun menyamping */
+  const hidden = weight > 0.5 && Math.abs(turn) > 0.45 ? (way < 0 ? "left" : "right") : null;
   return (
     <svg viewBox="0 0 600 1400" width="100%" height="100%" style={{ overflow: "visible", position: "absolute", inset: 0 }}>
       <defs dangerouslySetInnerHTML={{ __html: look.defs }} />
-      {sit || look.wrapped ? null : <Legs look={look} hipShift={pose.hip} feet={state.feet} bob={state.bob} turn={turn} />}
+      {sit || look.wrapped ? null : <Legs look={look} hipShift={pose.hip} feet={state.feet} bob={state.bob} turn={turn} stepping={state.stepping} />}
       <g transform={`translate(${pose.hip} ${lift}) rotate(${pose.lean} 300 980)`}>
+        {look.wrapped || !hidden ? null : armOf(hidden)}
         <g transform={`translate(${300 + chest * 6} 600) skewX(${state.hem * 0.8}) scale(${narrow * 0.5 + 0.5} 1) translate(-300 -600)`}><Svg html={look.back} /></g>
         <g transform={`translate(${chest * 9} ${-pose.shrug * 8})`}><Svg html={look.neck} /></g>
         <g transform={`translate(${300 + chest * 10} 600) skewX(${state.hem * 0.45}) scale(${narrow} ${1 + breath * 0.006}) translate(-300 -600)`}><Svg html={look.torso} /></g>
@@ -316,8 +351,22 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
           {face.blush > 0 ? <g fill="#d9483a" opacity={0.28 * face.blush}>
             <ellipse cx={left.at[0] - 20 * left.squeeze} cy={left.at[1] + 58} rx={36 * left.squeeze} ry="19" /><ellipse cx={right.at[0] + 20 * right.squeeze} cy={right.at[1] + 58} rx={36 * right.squeeze} ry="19" /></g> : null}
           <g transform={`translate(${cheek.x - 338 * cheek.squeeze} ${pose.nod * 13 + jaw * 0.5}) scale(${cheek.squeeze} 1)`}><Svg html={look.cheek} /></g>
+          <g clipPath={look.faceClip ? `url(#${look.faceClip})` : undefined}>{look.marks?.map((m, i) => {
+            const q = place(m.at, m.depth);
+            const y = m.follow === "brow" ? face.browY * 0.4 : m.follow === "mouth" ? jaw * 0.6 + open * 16 : m.follow === "cheek" ? -Math.max(0, face.smile) * 6 : jaw * 0.3;
+            return <g key={i} transform={`translate(${q.at[0]} ${q.at[1] + y}) scale(${q.squeeze} 1) translate(${-m.at[0]} ${-m.at[1]})`}><Svg html={m.html} /></g>;
+          })}</g>
+          {look.smileLines ? <g clipPath={look.faceClip ? `url(#${look.faceClip})` : undefined}>{([-1, 1] as const).map((side) => {
+            const from = place([300 + side * 47, 433]);
+            const near = place([300 + side * 66, look.mouth.at[1]]).squeeze;
+            const half = (look.mouth.width / 2) * (1 + Math.abs(face.smile) * 0.25) * mouth.squeeze;
+            const x = mouth.at[0] + side * (half + (20 + 5 * Math.max(0, face.smile)) * near);
+            const y = mouth.at[1] + jaw * 0.6 - 7 - face.smile * 8 + open * 12;
+            return <path key={side} d={`M${from.at[0]} ${from.at[1]} Q${(from.at[0] + x) / 2 + side * (11 + 8 * Math.max(0, face.smile)) * near} ${(from.at[1] + y) / 2 - 3} ${x} ${y}`}
+              fill="none" stroke={look.smileLines!.color} strokeWidth={look.smileLines!.width} strokeLinecap="round" opacity={look.smileLines!.opacity} />;
+          })}</g> : null}
           {look.eyeMarks ? [left, right].map((eye, i) => <g key={i} transform={`translate(${eye.at[0]} ${eye.at[1]}) scale(${eye.squeeze} 1)`}><Svg html={i ? look.eyeMarks!.right : look.eyeMarks!.left} /></g>) : null}
-          <Eye look={look} c={left.at} face={face} side={-1} squeeze={left.squeeze} />
+          <Eye look={look} c={left.at} face={face.wink ? { ...face, open: face.open * (1 - Math.min(1, face.wink)) } : face} side={-1} squeeze={left.squeeze} />
           <Eye look={look} c={right.at} face={face} side={1} squeeze={right.squeeze} />
           <g transform={`translate(${nose.at[0]} ${pose.nod * 17 + (look.nosePivot ?? 0)}) skewX(${-turn * 7}) scale(${1 - Math.abs(turn) * 0.1} 1) translate(-300 ${-(look.nosePivot ?? 0)})`}><Svg html={look.nose} /></g>
           <Mouth look={look} face={face} lips={lips} center={[mouth.at[0], mouth.at[1] + jaw * 0.6]} squeeze={mouth.squeeze} />
@@ -352,8 +401,7 @@ export const Puppet = ({ look, state, lips, breath, props = [], frame, sit = fal
           <Svg html={look.bag.strap} /><g transform={`rotate(${state.bag} ${look.bag.pivot[0]} ${look.bag.pivot[1]})`}><Svg html={look.bag.body} /></g></g> : null}
         {/* paha di atas ujung baju, di bawah lengan */}
         {sit ? <g transform={`translate(0 ${-lift})`}><Lap look={look} feet={state.feet} /></g> : null}
-        {look.wrapped ? null : <><Arm look={look} side="left" target={pose.left} shape={held("left") ? HANDS.pegang : state.handL} wrist={pose.wristL} shoulder={shoulder(look.arm.left)} prop={held("left")} />
-        <Arm look={look} side="right" target={pose.right} shape={held("right") ? HANDS.pegang : state.handR} wrist={pose.wristR} shoulder={shoulder(look.arm.right)} prop={held("right")} /></>}
+        {look.wrapped ? null : <>{hidden === "left" ? null : armOf("left")}{hidden === "right" ? null : armOf("right")}</>}
       </g>
     </svg>
   );
