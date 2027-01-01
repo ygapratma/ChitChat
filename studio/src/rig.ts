@@ -3,6 +3,7 @@ export type Point = [number, number];
 export type Face = {
   open: number; browY: number; browTilt: number; smile: number; lookX: number; lookY: number;
   mouth: number; sweat: number; tears: number; blush: number;
+  /** 1 = sebelah mata terpejam */ wink?: number;
 };
 
 const base: Face = { open: 0.5, browY: 0, browTilt: 0, smile: -0.1, lookX: 0, lookY: 0, mouth: 0, sweat: 0, tears: 0, blush: 0 };

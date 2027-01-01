@@ -3,6 +3,7 @@ import { SafeZoneCheck } from "./SafeZoneCheck";
 import { VIDEO } from "./safe-zone";
 import { RigSheet } from "./RigSheet";
 import type { Look } from "./Puppet";
+import { Lineup, type LineupProps } from "./Lineup";
 import { Stage, type StageProps } from "./Stage";
 import { Cover, type CoverProps } from "./Cover";
 import { Episode, type EpisodeProps } from "./Episode";
@@ -42,7 +43,8 @@ const Root = () => (
   />
   <Composition id="Cover" component={Cover} durationInFrames={1} fps={VIDEO.fps} width={VIDEO.width} height={VIDEO.height}
     defaultProps={{ plate: "", zoom: 1, at: [540, 960], blur: 0, tint: "#fff", looks: {}, actors: [], series: "", badge: "", title: [], hook: "", note: "" } as CoverProps} />
-  <Composition id="RigSheet" component={RigSheet} durationInFrames={3} fps={VIDEO.fps} width={1920} height={1360} defaultProps={{ looks: [] as Look[] }} />
+  <Composition id="Lineup" component={Lineup} durationInFrames={1} fps={VIDEO.fps} width={2160} height={1300} defaultProps={{ looks: [], cast: [], title: "" } as LineupProps} />
+  <Composition id="RigSheet" component={RigSheet} durationInFrames={16} fps={VIDEO.fps} width={1920} height={1360} defaultProps={{ looks: [] as Look[] }} />
   </>
 );
 

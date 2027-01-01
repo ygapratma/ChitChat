@@ -55,6 +55,7 @@ Jangan pernah menjalankan `orch approve` atas nama pemilik tanpa persetujuan yan
 - Satu arah cahaya utama per lokasi, bayangan lembut, bayangan kontak di bawah kaki dan benda.
 - Suasana lewat grading seluruh frame: siang biru-teal cerah; malam navy; momen drama hangat oranye-merah.
 - Ganti palet hanya bila cerita pindah tempat, waktu, atau suasana.
+- Jangan menaruh teks "Animasi dibuat dengan AI" di gambar (permintaan pemilik).
 - Vinyet tipis boleh. Kedipan atau kilat layar penuh tidak dipakai.
 
 ## Gerak (harus halus)
@@ -89,6 +90,7 @@ Satu efek dominan pada satu waktu, jenis yang sama tidak dipakai dua kali beruru
 
 ## Audio
 - VO di depan, musik mengecil saat dialog, SFX jatuh tepat di aksi.
+- Musik tegang harus terdengar di speaker HP: ukur juga di atas 300 Hz. Dengung rendah saja hilang di HP; pakai dawai tremolo, gugus nada berdempetan, dan jantung yang punya bunyi di 150-400 Hz. Adegan tenang harus lebih pelan daripada adegan seram.
 - Target -14 sampai -16 LUFS, puncak di bawah -1 dBTP (ketiga video contoh sekitar -14).
 - Suara harus jelas di speaker HP. `vo.py` membuat tiap baris utuh, mencoba beberapa kali, lalu memilih yang teks, logat, dan nadanya paling cocok.
 - Jangan memotong kalimat lalu menyambungnya, mengubah nada, atau mempercepat lebih dari 10%. Bila tidak muat, pendekkan naskah.
@@ -140,6 +142,8 @@ Mesinnya `studio/src/life.ts`; daftar pose per tokoh memakai `Key`.
 - Bahu bercerita: naik saat tegang atau bertanya, turun saat menyerah.
 - Mulut dari huruf dan waktu kata (`orchestrator/scripts/mulut.py`), bukan dari keras suara saja.
 - Berpindah tempat harus melangkah (`x` + `walk`), kaki menapak bergantian, dengan bunyi langkah.
+- Lengan berayun dari bahu lewat `arms: [besar ayunan, tekukan siku]`, berlawanan dengan kaki: jalan sekitar `[22, 18]`, lari `[56, 88]` dengan tangan `kepal`, langkah panjang, dan badan condong. Jangan menggeser tangan ke kiri-kanan saja (`swing`).
+- Semua garis dan tanda di wajah (kerut, plester, pipi, garis senyum) ditulis di `marks` atau `smileLines`, bukan dicat di `head`, supaya ikut menoleh. Uji dengan `turn` dari -1 sampai 1.
 - Kamera: pakai `path` dengan arah berbeda-beda; jangan push-in terus-menerus.
 - Periksa frame berurutan (6-10 per detik) di momen paling cepat, bukan hanya satu gambar per shot.
 - Sebelum episode penuh: uji satu adegan sekitar 10 detik dan minta persetujuan pemilik.
